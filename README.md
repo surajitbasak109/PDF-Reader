@@ -46,7 +46,9 @@ Platform-specific package names and Qt setup vary. These platforms have not yet 
 
 ## Project status
 
-The app can open local PDFs in multiple tabs, reports loading errors, prompts for a password when Qt reports a protected document, and accepts files dropped onto the window. It also provides printing, page navigation, zoom controls, text search, an outline, and saved page bookmarks in the right sidebar. Case-sensitive search and validated public distribution remain planned work in [pdf-reader-implementation-plan.md](pdf-reader-implementation-plan.md).
+Open or drop local PDFs into tabs. The reader supports password prompts, printing, page navigation, zoom, outlines and saved bookmarks.
+
+Press Ctrl+F to search. Toggle **Aa** to match capitalization when counting and navigating results in the active tab. Qt may still highlight other capitalization variants in the background.
 
 When no PDF is open, the home screen shows frequently opened files with first-page previews. File paths, open counts, and timestamps are stored locally in application settings; PDF contents, previews, and passwords are not stored there.
 

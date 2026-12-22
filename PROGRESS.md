@@ -41,7 +41,8 @@
 - Drag-and-drop accepts local files and opens each in a separate tab.
 - The viewer uses Qt's multi-page continuous mode; fit page and fit width are available from the reading toolbar.
 - Password handling depends on the installed Qt PDF backend returning `IncorrectPassword`; unsupported encryption methods are reported to the user.
-- Qt's search model does not expose a case-sensitive option; match case remains planned. Scanned PDFs without embedded text are not searchable.
+- Added per-tab Aa filtering for result counts and navigation. Qt still paints background highlights for all case variants. Scans need embedded text.
+- Release build passed in build-preview. An isolated two-page PDF check verified five hits for apple and two exact hits at indices 1 and 3. GUI and complex text layouts remain unverified.
 - The overview ranks up to 20 files by successful opens, breaking ties by recency. Up to 100 file paths, counts and open timestamps are stored locally in QSettings; document contents and passwords are not stored there. Preview generation runs one file at a time on the UI thread, so complex PDFs may briefly slow the overview.
 - Printing renders pages as images at up to approximately 200 DPI with a 16-megapixel per-page cap; text may appear less sharp than vector printing. Rendering occurs on the UI thread, with cancellation between pages; a partially sent job may already have printed.
 - The installed `QPdfView` API does not expose page rotation; rotation remains planned and needs a viewer approach that preserves navigation and search.
@@ -51,4 +52,4 @@
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Exercise the staged Windows folder on a clean system and verify printing, tabs, search, PDF opening and persistence in the GUI; implement case-sensitive search and the remaining toolbar actions described in the implementation plan.
+- Check the staged Windows folder, GUI search, printing and persistence. Address background highlights and rotation.

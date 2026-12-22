@@ -69,6 +69,7 @@ private:
     QLabel *searchStatus_ = nullptr;
     QAction *searchPrevious_ = nullptr;
     QAction *searchNext_ = nullptr;
+    QAction *matchCase_ = nullptr;
     QAction *printAction_ = nullptr;
     QAction *closeTabAction_ = nullptr;
     QAction *previousPageAction_ = nullptr;

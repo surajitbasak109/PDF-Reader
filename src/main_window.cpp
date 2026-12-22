@@ -47,6 +47,72 @@
 #include <algorithm>
 
 namespace {
+// Keep Qt's original result indices for the viewer's highlight and jump APIs.
+class ReaderSearch final : public QPdfSearchModel
+{
+public:
+    explicit ReaderSearch(QObject *parent) : QPdfSearchModel(parent)
+    {
+        connect(this, &QAbstractItemModel::modelReset, this, &ReaderSearch::resetFilter);
+        connect(this, &QAbstractItemModel::rowsInserted, this,
+                [this](const QModelIndex &, int first, int) {
+            if (first < processed_) resetFilter();
+        });
+    }
+
+    void resetFilter()
+    {
+        processed_ = 0;
+        matches_.clear();
+    }
+
+    int resultCount()
+    {
+        const int total = rowCount(QModelIndex());
+        if (!matchCase) return total;
+        const QString query = searchString();
+        if (query.isEmpty()) return 0;
+        while (processed_ < total) {
+            const int first = processed_;
+            const int page = resultAtIndex(first).page();
+            while (processed_ < total && resultAtIndex(processed_).page() == page)
+                ++processed_;
+
+            // PDFium returns hits in text order. Verify alignment before
+            // pairing them with literal occurrences in the extracted text.
+            const QString text = document()->getAllText(page).text();
+            QList<qsizetype> offsets;
+            qsizetype pos = 0;
+            while ((pos = text.indexOf(query, pos, Qt::CaseInsensitive)) >= 0) {
+                offsets.append(pos);
+                pos += query.size();
+            }
+            for (int row = first; row < processed_; ++row) {
+                if (offsets.size() == processed_ - first) {
+                    if (QStringView(text).mid(offsets.at(row - first), query.size()) == query)
+                        matches_.append(row);
+                } else {
+                    const auto rects = resultAtIndex(row).rectangles();
+                    if (rects.isEmpty()) continue;
+                    const QPointF start(rects.first().left(), rects.first().center().y());
+                    const QPointF end(rects.last().right(), rects.last().center().y());
+                    if (document()->getSelection(page, start, end).text() == query)
+                        matches_.append(row);
+                }
+            }
+        }
+        return int(matches_.size());
+    }
+
+    int position(int row) const { return matchCase ? int(matches_.indexOf(row)) : row; }
+    int sourceRow(int pos) const { return matchCase ? matches_.at(pos) : pos; }
+    bool matchCase = false;
+
+private:
+    int processed_ = 0;
+    QList<int> matches_;
+};
+
 enum class ReaderIcon { ZoomOut, ZoomIn, FitWidth, FitPage, Continuous };
 
 QIcon makeReaderIcon(ReaderIcon icon, const QColor &color)
@@ -386,6 +452,17 @@ MainWindow::MainWindow(QWidget *parent)
     searchPrevious_->setToolTip(tr("Previous search result"));
     searchNext_ = navigationBar->addAction(style()->standardIcon(QStyle::SP_ArrowRight), tr("Next result"));
     searchNext_->setToolTip(tr("Next search result"));
+    matchCase_ = navigationBar->addAction(tr("Aa"));
+    matchCase_->setCheckable(true);
+    matchCase_->setToolTip(tr("Match case"));
+    connect(matchCase_, &QAction::triggered, this, [this](bool enabled) {
+        if (!viewer_) return;
+        auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+        model->matchCase = enabled;
+        model->resetFilter();
+        viewer_->setCurrentSearchResultIndex(-1);
+        updateSearch();
+    });
     searchStatus_ = new QLabel(navigationBar);
     navigationBar->addWidget(searchStatus_);
     searchPrevious_->setEnabled(false);
@@ -393,7 +470,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(searchInput_, &QLineEdit::textChanged, this, [this](const QString &text) {
         if (viewer_) {
             viewer_->setCurrentSearchResultIndex(-1);
-            viewer_->searchModel()->setSearchString(text);
+            auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+            model->resetFilter();
+            model->setSearchString(text);
             updateSearch();
         }
     });
@@ -463,7 +542,7 @@ void MainWindow::openDocument(const QString &filePath)
     view->setProperty("filePath", QFileInfo(filePath).absoluteFilePath());
     view->setPageMode(QPdfView::PageMode::MultiPage);
     view->setDocument(candidate);
-    auto *search = new QPdfSearchModel(view);
+    auto *search = new ReaderSearch(view);
     search->setDocument(candidate);
     view->setSearchModel(search);
     view->setCurrentSearchResultIndex(-1);
@@ -603,6 +682,8 @@ void MainWindow::activateTab(int index)
         searchInput_->setText(viewer_ ? viewer_->searchModel()->searchString() : QString());
     }
     searchInput_->setEnabled(viewer_ != nullptr);
+    matchCase_->setEnabled(viewer_ != nullptr);
+    matchCase_->setChecked(viewer_ && static_cast<ReaderSearch *>(viewer_->searchModel())->matchCase);
     updateSearch();
     if (viewer_ && count > 0) updatePageStatus(viewer_->pageNavigator()->currentPage());
     centralStack_->setCurrentIndex(viewer_ ? 1 : 0);
@@ -752,8 +833,8 @@ void MainWindow::updateSearch()
         searchNext_->setEnabled(false);
         return;
     }
-    QPdfSearchModel *model = viewer_->searchModel();
-    const int count = model->rowCount(QModelIndex());
+    auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+    const int count = model->resultCount();
     searchPrevious_->setEnabled(count > 0);
     searchNext_->setEnabled(count > 0);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
@@ -762,7 +843,7 @@ void MainWindow::updateSearch()
         return;
     }
 #endif
-    const int current = viewer_->currentSearchResultIndex();
+    const int current = model->position(viewer_->currentSearchResultIndex());
     searchStatus_->setText(count == 0 ? tr("No results")
         : current >= 0 && current < count ? tr("%1 / %2").arg(current + 1).arg(count)
                                           : tr("%1 results").arg(count));
@@ -771,14 +852,15 @@ void MainWindow::updateSearch()
 void MainWindow::navigateSearch(int direction)
 {
     if (!viewer_) return;
-    QPdfSearchModel *model = viewer_->searchModel();
-    const int count = model->rowCount(QModelIndex());
+    auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+    const int count = model->resultCount();
     if (count == 0) return;
-    const int current = viewer_->currentSearchResultIndex();
+    const int current = model->position(viewer_->currentSearchResultIndex());
     const int next = current < 0 || current >= count ? (direction > 0 ? 0 : count - 1)
                                                      : (current + direction + count) % count;
-    viewer_->setCurrentSearchResultIndex(next);
-    viewer_->pageNavigator()->jump(model->resultAtIndex(next));
+    const int row = model->sourceRow(next);
+    viewer_->setCurrentSearchResultIndex(row);
+    viewer_->pageNavigator()->jump(model->resultAtIndex(row));
     updateSearch();
 }
 
