@@ -23,7 +23,15 @@ qt_add_executable(pdf-reader
     src/main.cpp
     src/main_window.cpp
     src/main_window.h
+    assets/pdf-reader.qrc
 )
+
+if(WIN32)
+    enable_language(RC)
+    set(APP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/pdf-reader.ico")
+    configure_file(assets/pdf-reader.rc.in "${CMAKE_CURRENT_BINARY_DIR}/pdf-reader-icon.rc" @ONLY)
+    target_sources(pdf-reader PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/pdf-reader-icon.rc")
+endif()
 
 target_link_libraries(pdf-reader PRIVATE Qt6::Widgets Qt6::Pdf Qt6::PdfWidgets Qt6::PrintSupport)
 

@@ -10,6 +10,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -223,6 +224,7 @@ QIcon makeReaderIcon(ReaderIcon icon, const QColor &color)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
+    setWindowIcon(QIcon(QStringLiteral(":/icons/pdf-reader.png")));
     setWindowTitle(tr("PDF Reader"));
     resize(1000, 700);
     QSettings settings;
