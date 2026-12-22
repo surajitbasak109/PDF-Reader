@@ -44,6 +44,8 @@ private:
     void navigateSearch(int direction);
     void recordRead(const QString &filePath);
     void refreshFrequentFiles();
+    void openFrequentFile(const QString &path);
+    void removeFrequentFile(const QString &path);
     void renderFrequentPreview(int generation, int row);
     void printDocument();
     void saveReadingPosition(QPdfView *view);
@@ -56,6 +58,7 @@ private:
     QToolBar *readingBar_ = nullptr;
     QListWidget *frequentFiles_ = nullptr;
     QLabel *frequentMessage_ = nullptr;
+    QPushButton *clearHistory_ = nullptr;
     int previewGeneration_ = 0;
     QSpinBox *pageInput_ = nullptr;
     QLabel *pageTotalLabel_ = nullptr;

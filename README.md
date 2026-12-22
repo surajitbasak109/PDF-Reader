@@ -40,6 +40,8 @@ The app can open local PDFs in multiple tabs, reports loading errors, prompts fo
 
 When no PDF is open, the home screen shows frequently opened files with first-page previews. File paths, open counts, and timestamps are stored locally in application settings; PDF contents, previews, and passwords are not stored there.
 
+Right-click a file on the home screen to remove it from the overview, or use **Clear reading history** to remove the entire list. These controls do not delete PDFs or their saved bookmarks and reading positions.
+
 The app also remembers the window geometry and the last page and display settings for up to 100 PDFs when you close a tab or exit normally.
 
 ## License

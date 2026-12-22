@@ -15,6 +15,7 @@
 - Added toolbar icons for zoom in/out and the fit width, fit page, and continuous fit-width modes, retaining action names and tooltips.
 - Formatted the page count and zoom in the toolbar with spaces and parentheses, for example `1 of 258 (100%)`.
 - Added local persistence for window geometry and each PDF's last page, zoom mode, zoom factor, and page mode on tab close or normal exit.
+- Added controls to remove an item or clear the frequently read history, and a helpful prompt when an entry's file is missing.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
@@ -24,6 +25,7 @@
 - Built printing successfully in `build-print` using Qt 6.12.1 and Visual Studio 2022. The print dialog, page ranges, cancellation, and printer output have not been exercised.
 - Built the toolbar icon changes successfully in `build-icons`; their appearance and tooltips have not been checked in the GUI.
 - Built the reading-position and window-geometry changes successfully in `build-print`; persistence across restarts has not been checked in the GUI.
+- Built the frequently read history controls successfully in `build-preview`; the menus, clear action and missing-file prompt have not been checked in the GUI.
 
 ## Decisions and limitations
 - Added the Qt 6 Pdf and PdfWidgets CMake components and uses the built-in PDFium-based viewer path specified by the plan.
@@ -35,6 +37,7 @@
 - Printing renders pages as images at up to approximately 200 DPI with a 16-megapixel per-page cap; text may appear less sharp than vector printing. Rendering occurs on the UI thread, with cancellation between pages; a partially sent job may already have printed.
 - The installed `QPdfView` API does not expose page rotation; rotation remains planned and needs a viewer approach that preserves navigation and search.
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
+- Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - No license has been selected. Open-source distribution requires choosing and adding a license.
 
 ## Next step

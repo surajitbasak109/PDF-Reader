@@ -10,6 +10,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -122,12 +123,38 @@ MainWindow::MainWindow(QWidget *parent)
     homeLayout->addWidget(frequentFiles_);
     auto *openFromHome = new QPushButton(tr("Open a document…"), home);
     openFromHome->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
-    homeLayout->addWidget(openFromHome, 0, Qt::AlignLeft);
+    auto *homeActions = new QHBoxLayout;
+    homeActions->addWidget(openFromHome);
+    homeActions->addStretch();
+    clearHistory_ = new QPushButton(tr("Clear reading history"), home);
+    clearHistory_->setToolTip(tr("Remove files from this overview"));
+    homeActions->addWidget(clearHistory_);
+    homeLayout->addLayout(homeActions);
     centralStack_->addWidget(home);
     centralStack_->addWidget(documentTabs_);
     setCentralWidget(centralStack_);
     connect(frequentFiles_, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
-        openDocument(item->data(Qt::UserRole).toString());
+        openFrequentFile(item->data(Qt::UserRole).toString());
+    });
+    frequentFiles_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(frequentFiles_, &QListWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        QListWidgetItem *item = frequentFiles_->itemAt(position);
+        if (!item) return;
+        const QString path = item->data(Qt::UserRole).toString();
+        QMenu menu(this);
+        QAction *open = menu.addAction(tr("Open"));
+        QAction *remove = menu.addAction(tr("Remove from frequently read"));
+        QAction *chosen = menu.exec(frequentFiles_->viewport()->mapToGlobal(position));
+        if (chosen == open) openFrequentFile(path);
+        else if (chosen == remove) removeFrequentFile(path);
+    });
+    connect(clearHistory_, &QPushButton::clicked, this, [this]() {
+        if (QMessageBox::question(this, tr("Clear reading history"),
+                                  tr("Remove all files from the frequently read overview?")) != QMessageBox::Yes)
+            return;
+        QSettings settings;
+        settings.remove(QStringLiteral("readingHistory/files"));
+        refreshFrequentFiles();
     });
     refreshFrequentFiles();
     connect(documentTabs_, &QTabWidget::currentChanged, this, &MainWindow::activateTab);
@@ -592,10 +619,40 @@ void MainWindow::refreshFrequentFiles()
     }
     frequentMessage_->setText(frequentFiles_->count() == 0
         ? tr("Open a PDF to start building your reading list.")
-        : tr("Select a file to open it again."));
+        : tr("Double-click a file to open it, or right-click to remove it from the overview."));
     frequentFiles_->setVisible(frequentFiles_->count() > 0);
+    clearHistory_->setEnabled(!history.isEmpty());
     if (frequentFiles_->count() > 0)
         QTimer::singleShot(0, this, [this, generation]() { renderFrequentPreview(generation, 0); });
+}
+
+void MainWindow::openFrequentFile(const QString &path)
+{
+    if (!QFileInfo::exists(path)) {
+        if (QMessageBox::question(this, tr("File not found"),
+                                  tr("This file could not be found:\n%1\n\nRemove it from frequently read?")
+                                      .arg(QDir::toNativeSeparators(path))) == QMessageBox::Yes)
+            removeFrequentFile(path);
+        return;
+    }
+    openDocument(path);
+}
+
+void MainWindow::removeFrequentFile(const QString &path)
+{
+    QSettings settings;
+    QVariantList history = settings.value(QStringLiteral("readingHistory/files")).toList();
+    for (int i = history.size() - 1; i >= 0; --i) {
+        const QString savedPath = history.at(i).toMap().value(QStringLiteral("path")).toString();
+#ifdef Q_OS_WIN
+        const bool matches = QString::compare(path, savedPath, Qt::CaseInsensitive) == 0;
+#else
+        const bool matches = path == savedPath;
+#endif
+        if (matches) history.removeAt(i);
+    }
+    settings.setValue(QStringLiteral("readingHistory/files"), history);
+    refreshFrequentFiles();
 }
 
 void MainWindow::renderFrequentPreview(int generation, int row)
