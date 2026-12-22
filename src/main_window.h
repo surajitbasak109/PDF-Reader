@@ -4,6 +4,7 @@
 #include <QList>
 
 class QDragEnterEvent;
+class QCloseEvent;
 class QDropEvent;
 class QAction;
 class QLabel;
@@ -27,6 +28,7 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
 
 protected:
+    void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
 
@@ -44,6 +46,8 @@ private:
     void refreshFrequentFiles();
     void renderFrequentPreview(int generation, int row);
     void printDocument();
+    void saveReadingPosition(QPdfView *view);
+    void restoreReadingPosition(QPdfView *view);
 
     QPdfDocument *document_ = nullptr;
     QPdfView *viewer_ = nullptr;

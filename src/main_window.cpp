@@ -1,6 +1,7 @@
 #include "main_window.h"
 
 #include <QAction>
+#include <QCloseEvent>
 #include <QDockWidget>
 #include <QDateTime>
 #include <QDir>
@@ -89,6 +90,8 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(tr("PDF Reader"));
     resize(1000, 700);
+    QSettings settings;
+    restoreGeometry(settings.value(QStringLiteral("window/geometry")).toByteArray());
 
     centralStack_ = new QStackedWidget(this);
     documentTabs_ = new QTabWidget(centralStack_);
@@ -130,6 +133,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(documentTabs_, &QTabWidget::currentChanged, this, &MainWindow::activateTab);
     connect(documentTabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
         QWidget *page = documentTabs_->widget(index);
+        saveReadingPosition(qobject_cast<QPdfView *>(page));
         documentTabs_->removeTab(index);
         page->deleteLater();
     });
@@ -414,7 +418,80 @@ void MainWindow::openDocument(const QString &filePath)
     documentTabs_->setTabToolTip(index, QFileInfo(filePath).absoluteFilePath());
     documentTabs_->setCurrentIndex(index);
     activateTab(index);
+    restoreReadingPosition(view);
     recordRead(filePath);
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    for (int i = 0; i < documentTabs_->count(); ++i) {
+        auto *view = qobject_cast<QPdfView *>(documentTabs_->widget(i));
+        if (view != viewer_) saveReadingPosition(view);
+    }
+    saveReadingPosition(viewer_);
+    QSettings settings;
+    settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::saveReadingPosition(QPdfView *view)
+{
+    if (!view || !view->document() || view->document()->pageCount() == 0) return;
+    const QFileInfo info(view->property("filePath").toString());
+    QString path = info.canonicalFilePath();
+    if (path.isEmpty()) path = QDir::cleanPath(info.absoluteFilePath());
+    QSettings settings;
+    QVariantList positions = settings.value(QStringLiteral("readingPositions/files")).toList();
+    for (int i = positions.size() - 1; i >= 0; --i) {
+        const QString savedPath = positions.at(i).toMap().value(QStringLiteral("path")).toString();
+#ifdef Q_OS_WIN
+        const bool matches = QString::compare(path, savedPath, Qt::CaseInsensitive) == 0;
+#else
+        const bool matches = path == savedPath;
+#endif
+        if (matches) positions.removeAt(i);
+    }
+    QVariantMap entry;
+    entry.insert(QStringLiteral("path"), path);
+    entry.insert(QStringLiteral("page"), view->pageNavigator()->currentPage());
+    entry.insert(QStringLiteral("zoom"), view->zoomFactor());
+    entry.insert(QStringLiteral("zoomMode"), static_cast<int>(view->zoomMode()));
+    entry.insert(QStringLiteral("pageMode"), static_cast<int>(view->pageMode()));
+    positions.prepend(entry);
+    while (positions.size() > 100) positions.removeLast();
+    settings.setValue(QStringLiteral("readingPositions/files"), positions);
+}
+
+void MainWindow::restoreReadingPosition(QPdfView *view)
+{
+    if (!view || !view->document() || view->document()->pageCount() <= 0) return;
+    const QFileInfo info(view->property("filePath").toString());
+    QString path = info.canonicalFilePath();
+    if (path.isEmpty()) path = QDir::cleanPath(info.absoluteFilePath());
+    const QVariantList positions = QSettings().value(QStringLiteral("readingPositions/files")).toList();
+    for (const QVariant &value : positions) {
+        const QVariantMap entry = value.toMap();
+        const QString savedPath = entry.value(QStringLiteral("path")).toString();
+#ifdef Q_OS_WIN
+        if (QString::compare(path, savedPath, Qt::CaseInsensitive) != 0) continue;
+#else
+        if (path != savedPath) continue;
+#endif
+        const int page = qBound(0, entry.value(QStringLiteral("page")).toInt(), view->document()->pageCount() - 1);
+        const int pageMode = entry.value(QStringLiteral("pageMode")).toInt();
+        const int zoomMode = entry.value(QStringLiteral("zoomMode")).toInt();
+        const qreal zoom = entry.value(QStringLiteral("zoom"), 1.0).toDouble();
+        if (pageMode >= 0 && pageMode <= 1)
+            view->setPageMode(static_cast<QPdfView::PageMode>(pageMode));
+        if (zoomMode >= 0 && zoomMode <= 2)
+            view->setZoomMode(static_cast<QPdfView::ZoomMode>(zoomMode));
+        if (view->zoomMode() == QPdfView::ZoomMode::Custom && qIsFinite(zoom))
+            view->setZoomFactor(qBound<qreal>(0.1, zoom, 5.0));
+        QTimer::singleShot(0, view, [view, page]() {
+            view->pageNavigator()->jump(page, QPointF(), 0);
+        });
+        return;
+    }
 }
 
 void MainWindow::activateTab(int index)
