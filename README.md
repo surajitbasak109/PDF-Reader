@@ -52,6 +52,8 @@ When no PDF is open, the home screen shows frequently opened files with first-pa
 
 Right-click a file on the home screen to remove it from the overview, or use **Clear reading history** to remove the entire list. These controls do not delete PDFs or their saved bookmarks and reading positions.
 
+Use **Hide frequently read** to hide the overview without clearing your history. Select **Show frequently read** to display it again; the choice is remembered.
+
 Use **File → Recent documents** to reopen one of the ten most recently opened PDFs while another document is open.
 
 Select multiple PDFs in the Open dialog to open them in separate tabs. Use **File → Close tab** or `Ctrl+W` to close the active tab.

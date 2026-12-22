@@ -60,6 +60,7 @@ private:
     QListWidget *frequentFiles_ = nullptr;
     QLabel *frequentMessage_ = nullptr;
     QPushButton *clearHistory_ = nullptr;
+    QPushButton *toggleFrequent_ = nullptr;
     int previewGeneration_ = 0;
     QSpinBox *pageInput_ = nullptr;
     QLabel *pageTotalLabel_ = nullptr;

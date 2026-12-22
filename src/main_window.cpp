@@ -129,6 +129,8 @@ MainWindow::MainWindow(QWidget *parent)
     clearHistory_ = new QPushButton(tr("Clear reading history"), home);
     clearHistory_->setToolTip(tr("Remove files from this overview"));
     homeActions->addWidget(clearHistory_);
+    toggleFrequent_ = new QPushButton(home);
+    homeActions->addWidget(toggleFrequent_);
     homeLayout->addLayout(homeActions);
     centralStack_->addWidget(home);
     centralStack_->addWidget(documentTabs_);
@@ -154,6 +156,12 @@ MainWindow::MainWindow(QWidget *parent)
             return;
         QSettings settings;
         settings.remove(QStringLiteral("readingHistory/files"));
+        refreshFrequentFiles();
+    });
+    connect(toggleFrequent_, &QPushButton::clicked, this, [this]() {
+        QSettings settings;
+        const bool visible = settings.value(QStringLiteral("readingHistory/showFrequentlyRead"), true).toBool();
+        settings.setValue(QStringLiteral("readingHistory/showFrequentlyRead"), !visible);
         refreshFrequentFiles();
     });
     refreshFrequentFiles();
@@ -635,6 +643,16 @@ void MainWindow::refreshFrequentFiles()
     frequentFiles_->clear();
     QSettings settings;
     QVariantList history = settings.value(QStringLiteral("readingHistory/files")).toList();
+    const bool showFrequentlyRead = settings.value(QStringLiteral("readingHistory/showFrequentlyRead"), true).toBool();
+    toggleFrequent_->setText(showFrequentlyRead ? tr("Hide frequently read") : tr("Show frequently read"));
+    toggleFrequent_->setToolTip(showFrequentlyRead ? tr("Hide the frequently read overview")
+                                                   : tr("Show the frequently read overview"));
+    clearHistory_->setEnabled(!history.isEmpty());
+    if (!showFrequentlyRead) {
+        frequentMessage_->setText(tr("Frequently read is hidden."));
+        frequentFiles_->hide();
+        return;
+    }
     std::sort(history.begin(), history.end(), [](const QVariant &a, const QVariant &b) {
         const QVariantMap left = a.toMap(), right = b.toMap();
         const qlonglong leftCount = left.value(QStringLiteral("count")).toLongLong();
@@ -666,7 +684,6 @@ void MainWindow::refreshFrequentFiles()
         ? tr("Open a PDF to start building your reading list.")
         : tr("Double-click a file to open it, or right-click to remove it from the overview."));
     frequentFiles_->setVisible(frequentFiles_->count() > 0);
-    clearHistory_->setEnabled(!history.isEmpty());
     if (frequentFiles_->count() > 0)
         QTimer::singleShot(0, this, [this, generation]() { renderFrequentPreview(generation, 0); });
 }

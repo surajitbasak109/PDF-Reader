@@ -20,6 +20,7 @@
 - The Open dialog accepts multiple PDFs, and File > Close tab provides the standard close shortcut for the active tab.
 - Added a View menu to show or hide the navigation sidebar and access the existing zoom and page fitting actions.
 - Added a Windows portable-folder deployment helper using the installed Qt kit's `windeployqt`.
+- Added a persistent hide/show control for the frequently read overview without clearing its history.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
