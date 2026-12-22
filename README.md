@@ -6,9 +6,9 @@ A native desktop PDF reader built with C++17 and Qt 6 Widgets. Windows is the fi
 
 - CMake 3.21 or newer
 - A C++17 compiler supported by Qt 6 (Visual Studio 2022 on Windows is a suitable choice)
-- Qt 6 with the Widgets module
+- Qt 6 with the Widgets, PDF, and PDF Widgets modules
 
-Install Qt using the official Qt installer and include a desktop kit matching your compiler. Ensure CMake can discover that Qt installation, for example by setting `CMAKE_PREFIX_PATH` to the Qt kit's CMake package directory.
+Install Qt using the official Qt installer and include a desktop kit matching your compiler, with the Widgets, PDF, and PDF Widgets modules selected. Ensure CMake can discover that Qt installation, for example by setting `CMAKE_PREFIX_PATH` to the Qt kit's CMake package directory.
 
 ## Build and run on Windows
 
@@ -36,7 +36,7 @@ Platform-specific package names and Qt setup vary. These platforms have not yet 
 
 ## Project status
 
-The current milestone provides a window shell. PDF viewing and the rest of the reader workflow are planned in [pdf-reader-implementation-plan.md](pdf-reader-implementation-plan.md).
+The app can open and display local PDFs, reports loading errors, prompts for a password when Qt reports a protected document, and accepts a PDF dropped onto the window. It also provides page navigation, zoom controls, an outline, and saved page bookmarks in the right sidebar. Search, preferences, and packaging remain planned work in [pdf-reader-implementation-plan.md](pdf-reader-implementation-plan.md).
 
 ## License
 
