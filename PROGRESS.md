@@ -54,7 +54,7 @@
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - The project source uses MIT. Qt and bundled components keep their own licenses; required third-party notices still need review for a release package.
-- The Qt 6.12.1 installation contains version-matched Qt PDF attribution pages for PDFium and its bundled components. The deployment helper does not yet bundle these notices; do not treat the current portable folder as release-ready.
+- Inspection found a mixed Qt kit: the Core DLL and CMake package report 6.12.1, while QtPdf and QtPdfWidgets DLLs and CMake package files report 6.140.1. The PDF attribution pages in that directory are also labelled 6.140.1, so matching notices cannot be prepared from this install. Added a configure-time check that rejects mismatched Qt components. Earlier builds used this mixed kit and should not be treated as release validation.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step

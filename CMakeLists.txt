@@ -8,6 +8,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets Pdf PdfWidgets PrintSupport)
 
+foreach(component IN ITEMS Widgets Pdf PdfWidgets PrintSupport)
+    set(component_version "Qt6${component}_VERSION")
+    if(DEFINED ${component_version} AND NOT "${Qt6_VERSION}" VERSION_EQUAL "${${component_version}}")
+        message(FATAL_ERROR
+            "Qt ${component} ${${component_version}} does not match Qt ${Qt6_VERSION}. "
+            "Install matching Qt components before building or packaging.")
+    endif()
+endforeach()
+
 qt_standard_project_setup()
 
 qt_add_executable(pdf-reader

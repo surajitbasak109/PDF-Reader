@@ -8,7 +8,7 @@ A native desktop PDF reader built with C++17 and Qt 6 Widgets. Windows is the fi
 - A C++17 compiler supported by Qt 6 (Visual Studio 2022 on Windows is a suitable choice)
 - Qt 6.6 or newer with the Widgets, PDF, PDF Widgets, and Print Support modules
 
-Install Qt using the official Qt installer and include a desktop kit matching your compiler, with the Widgets, PDF, PDF Widgets, and Print Support modules. Ensure CMake can discover that Qt installation, for example by setting `CMAKE_PREFIX_PATH` to the Qt kit's CMake package directory.
+Install Qt using the official Qt installer and include a desktop kit matching your compiler, with the Widgets, PDF, PDF Widgets, and Print Support modules. All components must use the same Qt version. Ensure CMake can discover that Qt installation, for example by setting `CMAKE_PREFIX_PATH` to the Qt kit's CMake package directory. If CMake reports a component version mismatch, install that component for the same Qt version as the rest of the kit.
 
 ## Build and run on Windows
 
