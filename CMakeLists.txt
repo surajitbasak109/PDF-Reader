@@ -8,7 +8,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets Pdf PdfWidgets PrintSupport)
 
-foreach(component IN ITEMS Widgets Pdf PdfWidgets PrintSupport)
+# Widgets and PrintSupport ship with Qt, so their versions must match exactly.
+foreach(component IN ITEMS Widgets PrintSupport)
     set(component_version "Qt6${component}_VERSION")
     if(DEFINED ${component_version} AND NOT "${Qt6_VERSION}" VERSION_EQUAL "${${component_version}}")
         message(FATAL_ERROR
@@ -16,6 +17,12 @@ foreach(component IN ITEMS Widgets Pdf PdfWidgets PrintSupport)
             "Install matching Qt components before building or packaging.")
     endif()
 endforeach()
+
+# Qt PDF has its own version numbers from Qt 6.12, but its two modules should match each other.
+if(NOT "${Qt6Pdf_VERSION}" VERSION_EQUAL "${Qt6PdfWidgets_VERSION}")
+    message(FATAL_ERROR
+        "Qt Pdf ${Qt6Pdf_VERSION} does not match Qt PdfWidgets ${Qt6PdfWidgets_VERSION}.")
+endif()
 
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
