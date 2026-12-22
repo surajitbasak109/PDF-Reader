@@ -236,6 +236,28 @@ MainWindow::MainWindow(QWidget *parent)
             openDocument(filePath);
     });
     connect(openFromHome, &QPushButton::clicked, openAction, &QAction::trigger);
+    QMenu *recentMenu = fileMenu->addMenu(tr("Recent documents"));
+    connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu]() {
+        recentMenu->clear();
+        const QVariantList history = QSettings().value(QStringLiteral("readingHistory/files")).toList();
+        int shown = 0;
+        for (const QVariant &value : history) {
+            const QString path = value.toMap().value(QStringLiteral("path")).toString();
+            if (path.isEmpty()) continue;
+            const QFileInfo info(path);
+            QString label = tr("%1 — %2").arg(info.fileName(), QDir::toNativeSeparators(info.absolutePath()));
+            if (!info.exists()) label += tr(" (file not found)");
+            label.replace(QLatin1Char('&'), QStringLiteral("&&"));
+            QAction *action = recentMenu->addAction(label);
+            action->setToolTip(QDir::toNativeSeparators(path));
+            connect(action, &QAction::triggered, this, [this, path]() { openFrequentFile(path); });
+            if (++shown == 10) break;
+        }
+        if (shown == 0) {
+            QAction *empty = recentMenu->addAction(tr("No recent documents"));
+            empty->setEnabled(false);
+        }
+    });
     printAction_ = fileMenu->addAction(tr("&Print…"));
     printAction_->setShortcut(QKeySequence::Print);
     printAction_->setToolTip(tr("Print the current PDF"));

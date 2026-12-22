@@ -42,6 +42,8 @@ When no PDF is open, the home screen shows frequently opened files with first-pa
 
 Right-click a file on the home screen to remove it from the overview, or use **Clear reading history** to remove the entire list. These controls do not delete PDFs or their saved bookmarks and reading positions.
 
+Use **File → Recent documents** to reopen one of the ten most recently opened PDFs while another document is open.
+
 The app also remembers the window geometry and the last page and display settings for up to 100 PDFs when you close a tab or exit normally.
 
 ## License
