@@ -56,7 +56,8 @@
 - The project source uses MIT. Qt and bundled components keep their own licenses; required third-party notices still need review for a release package.
 - Inspection found a mixed Qt 6.12.1 kit: Core is 6.12.1, while QtPdf and QtPdfWidgets are 6.140.1. Added a configure-time check that rejects mismatched Qt components. Earlier builds using this kit should not be treated as release validation.
 - Configured and built Release successfully with the consistent Qt 6.11.3 MinGW kit and MinGW 13.1 in `build-qt6113`. A launch smoke check loaded Qt6Core, Qt6Pdf, Qt6PdfWidgets, and Qt6Widgets from that kit. GUI behavior and portable deployment remain unverified.
+- Extended the Windows deployment helper to support both `Release/` and single-configuration build layouts and optional compiler runtimes. Staged `build-qt6113/portable` with Qt 6.11.3 MinGW and compiler runtimes. With PATH limited to Windows system directories, the app stayed running and loaded Qt PDF and MinGW runtime DLLs from the staged folder. GUI interaction and clean-machine behavior remain unverified.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Prepare a portable Windows folder with the consistent Qt 6.11.3 MinGW kit and include its matching third-party notices. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence.
+- Review and bundle matching Qt and PDFium third-party notices. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence on the packaged build.

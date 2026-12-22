@@ -17,6 +17,9 @@ get_filename_component(BUILD_DIR "${BUILD_DIR}" ABSOLUTE BASE_DIR "${PROJECT_ROO
 get_filename_component(OUTPUT_DIR "${OUTPUT_DIR}" ABSOLUTE BASE_DIR "${PROJECT_ROOT}")
 get_filename_component(QT_ROOT "${QT_ROOT}" ABSOLUTE BASE_DIR "${PROJECT_ROOT}")
 set(EXECUTABLE "${BUILD_DIR}/Release/pdf-reader.exe")
+if(NOT EXISTS "${EXECUTABLE}")
+    set(EXECUTABLE "${BUILD_DIR}/pdf-reader.exe")
+endif()
 set(DEPLOY_TOOL "${QT_ROOT}/bin/windeployqt.exe")
 set(QT_PATHS "${QT_ROOT}/bin/qtpaths.exe")
 foreach(REQUIRED_FILE IN ITEMS "${EXECUTABLE}" "${DEPLOY_TOOL}" "${QT_PATHS}")
@@ -35,9 +38,14 @@ if(IS_DIRECTORY "${OUTPUT_DIR}")
 endif()
 file(MAKE_DIRECTORY "${OUTPUT_DIR}")
 file(COPY "${EXECUTABLE}" DESTINATION "${OUTPUT_DIR}")
+if(DEPLOY_COMPILER_RUNTIME)
+    set(COMPILER_RUNTIME_OPTION --compiler-runtime)
+else()
+    set(COMPILER_RUNTIME_OPTION --no-compiler-runtime)
+endif()
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env "PATH=${QT_ROOT}/bin;$ENV{PATH}"
-            "${DEPLOY_TOOL}" --release --no-compiler-runtime --qtpaths "${QT_PATHS}"
+            "${DEPLOY_TOOL}" --release ${COMPILER_RUNTIME_OPTION} --qtpaths "${QT_PATHS}"
             "${OUTPUT_DIR}/pdf-reader.exe"
     RESULT_VARIABLE DEPLOY_RESULT
 )

@@ -24,13 +24,19 @@ For a Qt kit configured on `PATH`, omit `CMAKE_PREFIX_PATH`.
 
 ## Prepare a Windows portable folder
 
-After building a Release version with the MSVC Qt kit, run:
+After building a Release version with a matching Qt kit, run:
 
 ```powershell
 cmake -DQT_ROOT="C:/Qt/<version>/msvc2022_64" -DBUILD_DIR="build-msvc" -DOUTPUT_DIR="build-msvc/portable" -P scripts/deploy-windows.cmake
 ```
 
-Use the build directory from your CMake command and an empty output directory. The script copies the executable and uses Qt's `windeployqt` to collect Qt libraries and plugins. Run `pdf-reader.exe` from that directory. The target machine may also need the official Microsoft Visual C++ Redistributable. Clean-machine testing, third-party notice review, and signing remain before public binary distribution.
+Use the build directory from your CMake command and an empty output directory. The script copies the executable and uses Qt's `windeployqt` to collect Qt libraries and plugins. Add `-DDEPLOY_COMPILER_RUNTIME=ON` for a MinGW build so the MinGW runtime DLLs are included. Run `pdf-reader.exe` from that directory. The target machine may also need the official Microsoft Visual C++ Redistributable for an MSVC build. Clean-machine testing, third-party notice review, and signing remain before public binary distribution.
+
+Example for the matching Qt 6.11.3 MinGW kit:
+
+```powershell
+cmake -DQT_ROOT="C:/Qt/6.11.3/mingw_64" -DBUILD_DIR="build-qt6113" -DOUTPUT_DIR="build-qt6113/portable" -DDEPLOY_COMPILER_RUNTIME=ON -P scripts/deploy-windows.cmake
+```
 
 ## Build and run on Linux or macOS
 
