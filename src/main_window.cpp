@@ -50,6 +50,8 @@
 #include <algorithm>
 
 namespace {
+class ReaderSearch;
+
 class DocumentTab final : public QGraphicsView
 {
 public:
@@ -69,7 +71,7 @@ public:
         const int hit = view->currentSearchResultIndex();
         angle = (angle + degrees + 360) % 360;
         layoutViewer();
-        if (hit >= 0 && hit < view->searchModel()->rowCount(QModelIndex())
+        if (view->searchModel() && hit >= 0 && hit < view->searchModel()->rowCount(QModelIndex())
             && view->searchModel()->resultAtIndex(hit).page() == page)
             view->pageNavigator()->jump(view->searchModel()->resultAtIndex(hit));
         else
@@ -77,6 +79,7 @@ public:
     }
 
     QPdfView *const view = new QPdfView;
+    ReaderSearch *search = nullptr;
     int angle = 0;
 
 protected:
@@ -165,11 +168,18 @@ public:
     int position(int row) const { return matchCase ? int(matches_.indexOf(row)) : row; }
     int sourceRow(int pos) const { return matchCase ? matches_.at(pos) : pos; }
     bool matchCase = false;
+    int currentPosition = -1;
 
 private:
     int processed_ = 0;
     QList<int> matches_;
 };
+
+ReaderSearch *tabSearch(QWidget *widget)
+{
+    auto *tab = static_cast<DocumentTab *>(widget);
+    return tab ? tab->search : nullptr;
+}
 
 enum class ReaderIcon { ZoomOut, ZoomIn, FitWidth, FitPage, Continuous };
 
@@ -541,10 +551,12 @@ MainWindow::MainWindow(QWidget *parent)
     matchCase_->setToolTip(tr("Match case"));
     connect(matchCase_, &QAction::triggered, this, [this](bool enabled) {
         if (!viewer_) return;
-        auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+        auto *model = tabSearch(documentTabs_->currentWidget());
         model->matchCase = enabled;
+        model->currentPosition = -1;
         model->resetFilter();
         viewer_->setCurrentSearchResultIndex(-1);
+        viewer_->setSearchModel(enabled ? nullptr : model);
         updateSearch();
     });
     searchStatus_ = new QLabel(navigationBar);
@@ -554,7 +566,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(searchInput_, &QLineEdit::textChanged, this, [this](const QString &text) {
         if (viewer_) {
             viewer_->setCurrentSearchResultIndex(-1);
-            auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+            auto *model = tabSearch(documentTabs_->currentWidget());
+            model->currentPosition = -1;
             model->resetFilter();
             model->setSearchString(text);
             updateSearch();
@@ -628,6 +641,7 @@ void MainWindow::openDocument(const QString &filePath)
     view->setPageMode(QPdfView::PageMode::MultiPage);
     view->setDocument(candidate);
     auto *search = new ReaderSearch(view);
+    tab->search = search;
     search->setDocument(candidate);
     view->setSearchModel(search);
     view->setCurrentSearchResultIndex(-1);
@@ -764,11 +778,13 @@ void MainWindow::activateTab(int index)
     zoomLabel_->setText(viewer_ ? tr("(%1%)").arg(qRound(viewer_->zoomFactor() * 100)) : tr("—"));
     {
         const QSignalBlocker blocker(searchInput_);
-        searchInput_->setText(viewer_ ? viewer_->searchModel()->searchString() : QString());
+        auto *model = viewer_ ? tabSearch(documentTabs_->currentWidget()) : nullptr;
+        searchInput_->setText(model ? model->searchString() : QString());
     }
     searchInput_->setEnabled(viewer_ != nullptr);
     matchCase_->setEnabled(viewer_ != nullptr);
-    matchCase_->setChecked(viewer_ && static_cast<ReaderSearch *>(viewer_->searchModel())->matchCase);
+    auto *activeSearch = viewer_ ? tabSearch(documentTabs_->currentWidget()) : nullptr;
+    matchCase_->setChecked(activeSearch && activeSearch->matchCase);
     updateSearch();
     if (viewer_ && count > 0) updatePageStatus(viewer_->pageNavigator()->currentPage());
     centralStack_->setCurrentIndex(viewer_ ? 1 : 0);
@@ -918,7 +934,7 @@ void MainWindow::updateSearch()
         searchNext_->setEnabled(false);
         return;
     }
-    auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+    auto *model = tabSearch(documentTabs_->currentWidget());
     const int count = model->resultCount();
     searchPrevious_->setEnabled(count > 0);
     searchNext_->setEnabled(count > 0);
@@ -928,7 +944,8 @@ void MainWindow::updateSearch()
         return;
     }
 #endif
-    const int current = model->position(viewer_->currentSearchResultIndex());
+    const int current = model->matchCase ? model->currentPosition
+                                         : model->position(viewer_->currentSearchResultIndex());
     searchStatus_->setText(count == 0 ? tr("No results")
         : current >= 0 && current < count ? tr("%1 / %2").arg(current + 1).arg(count)
                                           : tr("%1 results").arg(count));
@@ -937,14 +954,16 @@ void MainWindow::updateSearch()
 void MainWindow::navigateSearch(int direction)
 {
     if (!viewer_) return;
-    auto *model = static_cast<ReaderSearch *>(viewer_->searchModel());
+    auto *model = tabSearch(documentTabs_->currentWidget());
     const int count = model->resultCount();
     if (count == 0) return;
-    const int current = model->position(viewer_->currentSearchResultIndex());
+    const int current = model->matchCase ? model->currentPosition
+                                         : model->position(viewer_->currentSearchResultIndex());
     const int next = current < 0 || current >= count ? (direction > 0 ? 0 : count - 1)
                                                      : (current + direction + count) % count;
     const int row = model->sourceRow(next);
-    viewer_->setCurrentSearchResultIndex(row);
+    model->currentPosition = next;
+    if (!model->matchCase) viewer_->setCurrentSearchResultIndex(row);
     viewer_->pageNavigator()->jump(model->resultAtIndex(row));
     updateSearch();
 }
