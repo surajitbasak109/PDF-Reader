@@ -26,6 +26,7 @@ class MainWindow final : public QMainWindow
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    void openDocument(const QString &filePath);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -33,7 +34,6 @@ protected:
     void dropEvent(QDropEvent *event) override;
 
 private:
-    void openDocument(const QString &filePath);
     void updateWindowTitle();
     void updatePageStatus(int pageIndex);
     void changeZoom(qreal factor);

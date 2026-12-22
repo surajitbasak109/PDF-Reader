@@ -60,6 +60,12 @@ Use **File → Recent documents** to reopen one of the ten most recently opened 
 
 Select multiple PDFs in the Open dialog to open them in separate tabs. Use **File → Close tab** or `Ctrl+W` to close the active tab.
 
+You can also choose the portable executable in Windows **Open with**, or pass PDF paths when launching it from PowerShell. Each file opens in its own tab.
+
+```powershell
+.\pdf-reader.exe "C:\Books\First book.pdf" "C:\Books\Notes.pdf"
+```
+
 Use **View → Navigation sidebar** to show or hide the outline and bookmarks. The View menu also contains the zoom and page fitting controls.
 
 Use **Rotate left** (Ctrl+Shift+L) or **Rotate right** (Ctrl+Shift+R) to turn the active tab by 90 degrees. The whole view turns, including scrollbars and the continuous page layout. Printing follows the rotation. Closing the tab resets it and leaves the PDF unchanged.

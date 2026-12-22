@@ -1,6 +1,7 @@
 # Progress
 
 ## Completed
+- Added startup support for local PDF paths, including Windows Open with.
 - Milestone 1 implementation: added a CMake Qt 6 Widgets application shell with a central placeholder and File > Exit action.
 - Added initial Windows build instructions and unverified Linux/macOS build guidance.
 - Milestone 2 implementation: added local PDF opening with `QPdfDocument` and `QPdfView`, filename/page-count feedback, password prompts, understandable load errors, and single-file drag-and-drop.
@@ -23,6 +24,7 @@
 - Added a persistent hide/show control for the frequently read overview without clearing its history.
 
 ## Verification
+- Built and deployed Release in `build-preview/portable`. With PATH limited to Windows directories, the packaged app opened the generated mixed.pdf, displayed its filename in the window title, loaded Qt PDF, PDF Widgets and qwindows from the package, and closed normally. Clean-machine, multiple startup files and Explorer integration remain unverified.
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
 - Configured and built the Release app with Visual Studio 2022 and Qt 6.12.1; rebuilt successfully after adding document tabs and search. GUI interactions and PDF behavior remain unverified.
 - The home screen changes compiled and built successfully in `build-home`; linking in `build-msvc` failed because the existing executable could not be opened for writing. The overview and history persistence have not been checked in the GUI.

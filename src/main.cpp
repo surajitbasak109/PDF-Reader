@@ -1,6 +1,7 @@
 #include "main_window.h"
 
 #include <QApplication>
+#include <QFileInfo>
 
 int main(int argc, char *argv[])
 {
@@ -10,5 +11,8 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+    const QStringList files = application.arguments().mid(1);
+    for (const QString &file : files)
+        window.openDocument(QFileInfo(file).absoluteFilePath());
     return application.exec();
 }
