@@ -40,6 +40,7 @@ private:
     QStackedWidget *centralStack_ = nullptr;
     QSpinBox *pageInput_ = nullptr;
     QLabel *pageTotalLabel_ = nullptr;
+    QLabel *zoomLabel_ = nullptr;
     QAction *previousPageAction_ = nullptr;
     QAction *nextPageAction_ = nullptr;
     QList<QAction *> zoomActions_;

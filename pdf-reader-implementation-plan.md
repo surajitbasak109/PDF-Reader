@@ -107,7 +107,17 @@ Acceptance: The packaged app launches without the development environment and ca
 
 ## Later milestones
 
-Consider custom bookmarks, annotations, tabs, and a library view after the reader is stable. Decide whether annotations belong inside the PDF or in separate app data before implementation. Evaluate library capabilities, compatibility, and licensing before selecting an editing library. OCR, cloud sync, and advanced PDF editing are separate projects unless explicitly requested.
+### Multiple documents and toolbar
+
+- Add closable document tabs. Each tab owns its PDF document, viewer, page, zoom and search state; switching tabs updates the toolbar, window title, outline and saved bookmarks. Opening or dropping another PDF creates a tab; closing the last tab restores the empty state. Failed and cancelled opens leave existing tabs intact.
+- Provide a folder icon for opening and a printer icon for printing the active document. Use the system print dialog and handle cancellation, page ranges, print errors and large documents without blocking the UI unnecessarily. Check Qt PDF and Qt PrintSupport capabilities and licensing before selecting the rendering path.
+- Show current page, total pages and zoom percentage. Provide previous/next arrows, zoom in/out magnifying icons, and fit-width, fit-width continuous, and fit-single-page icons with accessible names and hover tooltips. Disable unavailable controls when no document is open.
+- Add rotate-left and rotate-right icons and tooltips. Investigate support in the installed Qt PDF Widgets version: `QPdfView` may not expose rotation, so choose a supported rendering approach before implementing. Rotation is a per-tab view setting and must preserve navigation, search and printing consistency.
+- Add a find field with previous/next result controls and a match-case toggle labelled or hinted `Aa`. Check installed `QPdfSearchModel` for case-sensitive search support; if unavailable, select an approach that searches actual PDF text correctly and highlights/navigates matching results. Give clear no-results feedback and clear stale results when switching documents.
+
+Acceptance: Multiple documents retain independent state across switching and closing; all toolbar actions operate on the active tab, work with keyboard and mouse, and disable appropriately. Printing, rotation, search and case-sensitive matching are verified with representative documents, including cancellation and no-result cases.
+
+Consider annotations and a library view after the reader is stable. Decide whether annotations belong inside the PDF or in separate app data before implementation. Evaluate library capabilities, compatibility, and licensing before selecting an editing library. OCR, cloud sync, and advanced PDF editing are separate projects unless explicitly requested.
 
 ## Session handoff template
 

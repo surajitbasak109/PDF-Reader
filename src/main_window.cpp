@@ -24,6 +24,7 @@
 #include <QStatusBar>
 #include <QStackedWidget>
 #include <QSpinBox>
+#include <QStyle>
 #include <QToolBar>
 #include <QTabWidget>
 #include <QTreeView>
@@ -122,10 +123,15 @@ MainWindow::MainWindow(QWidget *parent)
 
     QToolBar *navigationBar = addToolBar(tr("Reading"));
     navigationBar->setMovable(false);
+    openAction->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
+    openAction->setToolTip(tr("Open PDF"));
+    navigationBar->addAction(openAction);
     previousPageAction_ = navigationBar->addAction(tr("Previous page"));
+    previousPageAction_->setIcon(style()->standardIcon(QStyle::SP_ArrowLeft));
     previousPageAction_->setShortcut(QKeySequence(Qt::Key_PageUp));
     previousPageAction_->setToolTip(tr("Go to the previous page"));
     nextPageAction_ = navigationBar->addAction(tr("Next page"));
+    nextPageAction_->setIcon(style()->standardIcon(QStyle::SP_ArrowRight));
     nextPageAction_->setShortcut(QKeySequence(Qt::Key_PageDown));
     nextPageAction_->setToolTip(tr("Go to the next page"));
     pageInput_ = new QSpinBox(navigationBar);
@@ -135,6 +141,12 @@ MainWindow::MainWindow(QWidget *parent)
     navigationBar->addWidget(pageInput_);
     pageTotalLabel_ = new QLabel(tr("of 0"), navigationBar);
     navigationBar->addWidget(pageTotalLabel_);
+    zoomLabel_ = new QLabel(tr("—"), navigationBar);
+    zoomLabel_->setToolTip(tr("Zoom percentage"));
+    navigationBar->addWidget(zoomLabel_);
+    connect(viewer_, &QPdfView::zoomFactorChanged, this, [this](qreal factor) {
+        zoomLabel_->setText(tr("%1%").arg(qRound(factor * 100)));
+    });
 
     navigationBar->addSeparator();
     QAction *zoomOutAction = navigationBar->addAction(tr("Zoom out"));
@@ -147,7 +159,9 @@ MainWindow::MainWindow(QWidget *parent)
     fitWidthAction->setToolTip(tr("Fit page width to the window"));
     QAction *fitPageAction = navigationBar->addAction(tr("Fit page"));
     fitPageAction->setToolTip(tr("Fit the whole page in the window"));
-    zoomActions_ = {zoomOutAction, zoomInAction, fitWidthAction, fitPageAction};
+    QAction *continuousAction = navigationBar->addAction(tr("Fit width and continuous"));
+    continuousAction->setToolTip(tr("Fit width and scroll continuously"));
+    zoomActions_ = {zoomOutAction, zoomInAction, fitWidthAction, fitPageAction, continuousAction};
 
     connect(previousPageAction_, &QAction::triggered, this, [this]() {
         if (document_ && viewer_->pageNavigator()->currentPage() > 0)
@@ -169,7 +183,12 @@ MainWindow::MainWindow(QWidget *parent)
         viewer_->setZoomMode(QPdfView::ZoomMode::FitToWidth);
     });
     connect(fitPageAction, &QAction::triggered, this, [this]() {
+        viewer_->setPageMode(QPdfView::PageMode::SinglePage);
         viewer_->setZoomMode(QPdfView::ZoomMode::FitInView);
+    });
+    connect(continuousAction, &QAction::triggered, this, [this]() {
+        viewer_->setPageMode(QPdfView::PageMode::MultiPage);
+        viewer_->setZoomMode(QPdfView::ZoomMode::FitToWidth);
     });
     previousPageAction_->setEnabled(false);
     nextPageAction_->setEnabled(false);
@@ -248,6 +267,7 @@ void MainWindow::openDocument(const QString &filePath)
     for (QAction *action : zoomActions_)
         action->setEnabled(document_->pageCount() > 0);
     viewer_->setZoomMode(QPdfView::ZoomMode::FitInView);
+    zoomLabel_->setText(tr("%1%").arg(qRound(viewer_->zoomFactor() * 100)));
     updatePageStatus(viewer_->pageNavigator()->currentPage());
     statusBar()->showMessage(tr("%1 pages").arg(document_->pageCount()));
 }

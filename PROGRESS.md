@@ -6,6 +6,7 @@
 - Milestone 2 implementation: added local PDF opening with `QPdfDocument` and `QPdfView`, filename/page-count feedback, password prompts, understandable load errors, and single-file drag-and-drop.
 - Milestone 3 implementation: added previous/next page actions, validated page number entry, current/total page feedback, zoom in/out, fit width, fit page, and keyboard shortcuts.
 - Added a right sidebar with the document outline and page bookmarks stored in application settings.
+- Added an open toolbar icon, previous/next arrow icons, zoom percentage and a fit-width continuous mode. Fit page switches to single-page mode.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
@@ -19,4 +20,4 @@
 - No license has been selected. Open-source distribution requires choosing and adding a license.
 
 ## Next step
-- Exercise PDF opening, navigation, outline and bookmark persistence in the GUI; implement search.
+- Implement multi-document tabs and the remaining requested toolbar actions described in the implementation plan; exercise PDF opening, navigation, outline and bookmark persistence in the GUI.
