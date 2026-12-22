@@ -23,6 +23,9 @@
 #include <QPdfPageNavigator>
 #include <QPdfSearchModel>
 #include <QPdfView>
+#include <QGraphicsView>
+#include <QGraphicsProxyWidget>
+#include <QResizeEvent>
 #include <QPainter>
 #include <QPageRanges>
 #include <QPrintDialog>
@@ -47,6 +50,61 @@
 #include <algorithm>
 
 namespace {
+class DocumentTab final : public QGraphicsView
+{
+public:
+    explicit DocumentTab(QWidget *parent) : QGraphicsView(parent)
+    {
+        setFrameShape(QFrame::NoFrame);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setScene(new QGraphicsScene(this));
+        proxy = scene()->addWidget(view);
+        layoutViewer();
+    }
+
+    void turn(int degrees)
+    {
+        const int page = view->pageNavigator()->currentPage();
+        const int hit = view->currentSearchResultIndex();
+        angle = (angle + degrees + 360) % 360;
+        layoutViewer();
+        if (hit >= 0 && hit < view->searchModel()->rowCount(QModelIndex())
+            && view->searchModel()->resultAtIndex(hit).page() == page)
+            view->pageNavigator()->jump(view->searchModel()->resultAtIndex(hit));
+        else
+            view->pageNavigator()->jump(page, QPointF(), 0);
+    }
+
+    QPdfView *const view = new QPdfView;
+    int angle = 0;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QGraphicsView::resizeEvent(event);
+        if (proxy) layoutViewer();
+    }
+
+private:
+    void layoutViewer()
+    {
+        const QSize size = viewport()->size();
+        proxy->resize(angle % 180 ? size.transposed() : size);
+        proxy->setRotation(angle);
+        proxy->setPos(0, 0);
+        proxy->setPos(-proxy->sceneBoundingRect().topLeft());
+        setSceneRect(QRectF(QPointF(), size));
+    }
+
+    QGraphicsProxyWidget *proxy = nullptr;
+};
+
+QPdfView *tabViewer(QWidget *widget)
+{
+    return widget ? static_cast<DocumentTab *>(widget)->view : nullptr;
+}
+
 // Keep Qt's original result indices for the viewer's highlight and jump APIs.
 class ReaderSearch final : public QPdfSearchModel
 {
@@ -415,6 +473,32 @@ MainWindow::MainWindow(QWidget *parent)
     viewMenu->addAction(fitWidthAction);
     viewMenu->addAction(continuousAction);
     viewMenu->addAction(fitPageAction);
+    viewMenu->addSeparator();
+    for (int degrees : {-90, 90}) {
+        const QString title = degrees < 0 ? tr("Rotate left") : tr("Rotate right");
+        QPixmap icon(24, 24);
+        icon.fill(Qt::transparent);
+        QPainter pen(&icon);
+        pen.setRenderHint(QPainter::Antialiasing);
+        pen.setPen(QPen(palette().color(QPalette::WindowText), 1.8, Qt::SolidLine, Qt::RoundCap));
+        if (degrees < 0) {
+            pen.translate(24, 0);
+            pen.scale(-1, 1);
+        }
+        pen.drawArc(QRectF(4, 5, 16, 16), 30 * 16, 290 * 16);
+        pen.drawLine(19, 9, 19, 3);
+        pen.drawLine(19, 9, 13, 9);
+        pen.end();
+        auto *action = navigationBar->addAction(QIcon(icon), title);
+        action->setToolTip(title);
+        action->setShortcut(QKeySequence(degrees < 0 ? "Ctrl+Shift+L" : "Ctrl+Shift+R"));
+        viewMenu->addAction(action);
+        zoomActions_.append(action);
+        connect(action, &QAction::triggered, this, [this, degrees]() {
+            if (auto *tab = static_cast<DocumentTab *>(documentTabs_->currentWidget()))
+                tab->turn(degrees);
+        });
+    }
 
     connect(previousPageAction_, &QAction::triggered, this, [this]() {
         if (document_ && viewer_->pageNavigator()->currentPage() > 0)
@@ -537,7 +621,8 @@ void MainWindow::openDocument(const QString &filePath)
         return;
     }
 
-    auto *view = new QPdfView(documentTabs_);
+    auto *tab = new DocumentTab(documentTabs_);
+    auto *view = tab->view;
     candidate->setParent(view);
     view->setProperty("filePath", QFileInfo(filePath).absoluteFilePath());
     view->setPageMode(QPdfView::PageMode::MultiPage);
@@ -563,7 +648,7 @@ void MainWindow::openDocument(const QString &filePath)
     connect(view, &QPdfView::zoomFactorChanged, this, [this, view](qreal factor) {
         if (view == viewer_) zoomLabel_->setText(tr("(%1%)").arg(qRound(factor * 100)));
     });
-    const int index = documentTabs_->addTab(view, QFileInfo(filePath).fileName());
+    const int index = documentTabs_->addTab(tab, QFileInfo(filePath).fileName());
     documentTabs_->setTabToolTip(index, QFileInfo(filePath).absoluteFilePath());
     documentTabs_->setCurrentIndex(index);
     activateTab(index);
@@ -574,7 +659,7 @@ void MainWindow::openDocument(const QString &filePath)
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     for (int i = 0; i < documentTabs_->count(); ++i) {
-        auto *view = qobject_cast<QPdfView *>(documentTabs_->widget(i));
+        auto *view = tabViewer(documentTabs_->widget(i));
         if (view != viewer_) saveReadingPosition(view);
     }
     saveReadingPosition(viewer_);
@@ -587,7 +672,7 @@ void MainWindow::closeTab(int index)
 {
     QWidget *page = documentTabs_->widget(index);
     if (!page) return;
-    saveReadingPosition(qobject_cast<QPdfView *>(page));
+    saveReadingPosition(tabViewer(page));
     documentTabs_->removeTab(index);
     page->deleteLater();
 }
@@ -654,7 +739,7 @@ void MainWindow::restoreReadingPosition(QPdfView *view)
 
 void MainWindow::activateTab(int index)
 {
-    viewer_ = qobject_cast<QPdfView *>(documentTabs_->widget(index));
+    viewer_ = tabViewer(documentTabs_->widget(index));
     document_ = viewer_ ? viewer_->document() : nullptr;
     currentFilePath_ = viewer_ ? viewer_->property("filePath").toString() : QString();
     outlineModel_->setDocument(document_);
@@ -869,6 +954,7 @@ void MainWindow::printDocument()
     if (!document_ || document_->pageCount() == 0) return;
 
     QPointer<QPdfDocument> document = document_;
+    const int angle = static_cast<DocumentTab *>(documentTabs_->currentWidget())->angle;
     const int currentPage = viewer_->pageNavigator()->currentPage() + 1;
     QPrinter printer(QPrinter::HighResolution);
     printer.setDocName(QFileInfo(currentFilePath_).fileName());
@@ -914,7 +1000,8 @@ void MainWindow::printDocument()
         QCoreApplication::processEvents();
         if (progress.wasCanceled() || !document) { cancelled = true; break; }
         if (i > 0 && !printer.newPage()) { failed = true; break; }
-        const QSizeF pageSize = document->pagePointSize(pages.at(i));
+        QSizeF pageSize = document->pagePointSize(pages.at(i));
+        if (angle % 180) pageSize.transpose();
         const QRectF printable = printer.pageLayout().paintRectPixels(printer.resolution());
         if (pageSize.isEmpty() || printable.isEmpty()) { failed = true; break; }
         QSizeF target = pageSize.scaled(printable.size(), Qt::KeepAspectRatio);
@@ -924,7 +1011,8 @@ void MainWindow::printDocument()
         const qreal pixels = raster.width() * raster.height();
         if (pixels > 16000000.0) raster *= qSqrt(16000000.0 / pixels);
         const QSize imageSize(qMax(1, qRound(raster.width())), qMax(1, qRound(raster.height())));
-        const QImage image = document->render(pages.at(i), imageSize);
+        QImage image = document->render(pages.at(i), angle % 180 ? imageSize.transposed() : imageSize);
+        if (angle) image = image.transformed(QTransform().rotate(angle));
         if (image.isNull()) { failed = true; break; }
         const QRectF targetRect(QPointF((printable.width() - target.width()) / 2,
                                         (printable.height() - target.height()) / 2), target);

@@ -62,6 +62,8 @@ Select multiple PDFs in the Open dialog to open them in separate tabs. Use **Fil
 
 Use **View → Navigation sidebar** to show or hide the outline and bookmarks. The View menu also contains the zoom and page fitting controls.
 
+Use **Rotate left** (Ctrl+Shift+L) or **Rotate right** (Ctrl+Shift+R) to turn the active tab by 90 degrees. The whole view turns, including scrollbars and the continuous page layout. Printing follows the rotation. Closing the tab resets it and leaves the PDF unchanged.
+
 The app also remembers the window geometry and the last page and display settings for up to 100 PDFs when you close a tab or exit normally.
 
 ## License

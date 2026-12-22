@@ -45,11 +45,11 @@
 - Release build passed in build-preview. An isolated two-page PDF check verified five hits for apple and two exact hits at indices 1 and 3. GUI and complex text layouts remain unverified.
 - The overview ranks up to 20 files by successful opens, breaking ties by recency. Up to 100 file paths, counts and open timestamps are stored locally in QSettings; document contents and passwords are not stored there. Preview generation runs one file at a time on the UI thread, so complex PDFs may briefly slow the overview.
 - Printing renders pages as images at up to approximately 200 DPI with a 16-megapixel per-page cap; text may appear less sharp than vector printing. Rendering occurs on the UI thread, with cancellation between pages; a partially sent job may already have printed.
-- The installed `QPdfView` API does not expose page rotation; rotation remains planned and needs a viewer approach that preserves navigation and search.
+- Added per-tab rotation using a graphics proxy. Continuous pages and scrollbars turn with the view. Printing follows the angle. Release built in build-label. An offscreen two-page check retained page 2 and search result index 3 through four quarter turns. Physical printing and mouse interactions remain unverified.
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - No license has been selected. Open-source distribution requires choosing and adding a license.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Check the staged Windows folder, GUI search, printing and persistence. Address background highlights and rotation.
+- Check the staged Windows folder, GUI search, rotated printing and persistence. Address background highlights.
