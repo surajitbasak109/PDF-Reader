@@ -74,4 +74,6 @@ The app also remembers the window geometry and the last page and display setting
 
 ## License
 
-No license has been selected yet. Until one is added, this source should not be assumed to be available for reuse or redistribution. Choose a license before presenting the project as open source.
+## License
+
+The PDF Reader project source is available under the MIT License in [LICENSE](LICENSE). Qt and other bundled third-party components retain their own licenses and notices. Review and include the required notices for each dependency when distributing a packaged build; the MIT license for this repository does not replace those terms.

@@ -2,6 +2,7 @@
 
 ## Completed
 - Added startup support for local PDF paths, including Windows Open with.
+- Added an MIT license for the PDF Reader project source and documented that third-party components retain their own license terms.
 - Match-case search detaches Qt's case-insensitive highlight model while retaining filtered result counts and navigation.
 - Milestone 1 implementation: added a CMake Qt 6 Widgets application shell with a central placeholder and File > Exit action.
 - Added initial Windows build instructions and unverified Linux/macOS build guidance.
@@ -44,7 +45,7 @@
 - Drag-and-drop accepts local files and opens each in a separate tab.
 - The viewer uses Qt's multi-page continuous mode; fit page and fit width are available from the reading toolbar.
 - Password handling depends on the installed Qt PDF backend returning `IncorrectPassword`; unsupported encryption methods are reported to the user.
-- Added per-tab Aa filtering for result counts and navigation. Qt still paints background highlights for all case variants. Scans need embedded text.
+- Added per-tab Aa filtering for result counts and navigation. Case-sensitive mode suppresses Qt's case-insensitive highlights. Scans need embedded text.
 - Release build passed in build-preview. An isolated two-page PDF check verified five hits for apple and two exact hits at indices 1 and 3. GUI and complex text layouts remain unverified.
 - Release build passed in `build-preview` after suppressing Qt's case-insensitive highlights in match-case mode. GUI highlight, count, navigation and tab-switch behavior still needs manual checking.
 - The overview ranks up to 20 files by successful opens, breaking ties by recency. Up to 100 file paths, counts and open timestamps are stored locally in QSettings; document contents and passwords are not stored there. Preview generation runs one file at a time on the UI thread, so complex PDFs may briefly slow the overview.
@@ -52,8 +53,8 @@
 - Added per-tab rotation using a graphics proxy. Continuous pages and scrollbars turn with the view. Printing follows the angle. Release built in build-label. An offscreen two-page check retained page 2 and search result index 3 through four quarter turns. Physical printing and mouse interactions remain unverified.
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
-- No license has been selected. Open-source distribution requires choosing and adding a license.
+- The project source uses MIT. Qt and bundled components keep their own licenses; required third-party notices still need review for a release package.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence. Continue performance measurements with representative PDFs when available.
+- Review and bundle third-party license notices for Windows distribution. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence.
