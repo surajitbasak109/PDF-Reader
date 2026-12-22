@@ -22,6 +22,11 @@
 #include <QPdfSearchModel>
 #include <QPdfView>
 #include <QPainter>
+#include <QPageRanges>
+#include <QPrintDialog>
+#include <QPrinter>
+#include <QProgressDialog>
+#include <QPointer>
 #include <QSignalBlocker>
 #include <QSettings>
 #include <QPushButton>
@@ -36,6 +41,7 @@
 #include <QTreeView>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QtMath>
 #include <algorithm>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -159,6 +165,23 @@ MainWindow::MainWindow(QWidget *parent)
             openDocument(filePath);
     });
     connect(openFromHome, &QPushButton::clicked, openAction, &QAction::trigger);
+    printAction_ = fileMenu->addAction(tr("&Print…"));
+    printAction_->setShortcut(QKeySequence::Print);
+    printAction_->setToolTip(tr("Print the current PDF"));
+    printAction_->setEnabled(false);
+    QPixmap printIcon(24, 24);
+    printIcon.fill(Qt::transparent);
+    {
+        QPainter painter(&printIcon);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(palette().color(QPalette::WindowText), 1.5));
+        painter.drawRect(QRectF(6, 2, 12, 6));
+        painter.drawRoundedRect(QRectF(3, 8, 18, 11), 2, 2);
+        painter.drawRect(QRectF(6, 15, 12, 7));
+        painter.drawLine(QPointF(8, 18), QPointF(16, 18));
+    }
+    printAction_->setIcon(QIcon(printIcon));
+    connect(printAction_, &QAction::triggered, this, &MainWindow::printDocument);
     fileMenu->addSeparator();
     QAction *exitAction = fileMenu->addAction(tr("E&xit"));
     exitAction->setShortcut(QKeySequence::Quit);
@@ -169,6 +192,7 @@ MainWindow::MainWindow(QWidget *parent)
     openAction->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
     openAction->setToolTip(tr("Open PDF"));
     fileBar->addAction(openAction);
+    fileBar->addAction(printAction_);
     readingBar_ = addToolBar(tr("Reading"));
     QToolBar *navigationBar = readingBar_;
     navigationBar->setMovable(false);
@@ -358,6 +382,7 @@ void MainWindow::activateTab(int index)
     outlineMessage_->setVisible(!document_ || outlineModel_->rowCount() == 0);
     bookmarks_->clear();
     const int count = document_ ? document_->pageCount() : 0;
+    printAction_->setEnabled(count > 0);
     if (document_) loadBookmarks();
     addBookmark_->setEnabled(count > 0);
     pageInput_->setEnabled(count > 0);
@@ -514,6 +539,80 @@ void MainWindow::navigateSearch(int direction)
     viewer_->setCurrentSearchResultIndex(next);
     viewer_->pageNavigator()->jump(model->resultAtIndex(next));
     updateSearch();
+}
+
+void MainWindow::printDocument()
+{
+    if (!document_ || document_->pageCount() == 0) return;
+
+    QPointer<QPdfDocument> document = document_;
+    const int currentPage = viewer_->pageNavigator()->currentPage() + 1;
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setDocName(QFileInfo(currentFilePath_).fileName());
+    QPrintDialog dialog(&printer, this);
+    dialog.setMinMax(1, document->pageCount());
+    dialog.setFromTo(1, document->pageCount());
+    dialog.setOption(QAbstractPrintDialog::PrintPageRange, true);
+    dialog.setOption(QAbstractPrintDialog::PrintCurrentPage, true);
+    if (dialog.exec() != QDialog::Accepted || !document) return;
+
+    QList<int> pages;
+    const QPageRanges ranges = printer.pageRanges();
+    for (int page = 1; page <= document->pageCount(); ++page) {
+        bool selected = true;
+        if (printer.printRange() == QPrinter::CurrentPage)
+            selected = page == currentPage;
+        else if (printer.printRange() == QPrinter::PageRange)
+            selected = ranges.isEmpty() ? page >= printer.fromPage() && page <= printer.toPage()
+                                        : ranges.contains(page);
+        if (selected) pages.append(page - 1);
+    }
+    if (pages.isEmpty()) {
+        QMessageBox::warning(this, tr("Print"), tr("No pages were selected for printing."));
+        return;
+    }
+    if (printer.pageOrder() == QPrinter::LastPageFirst)
+        std::reverse(pages.begin(), pages.end());
+
+    QProgressDialog progress(tr("Preparing pages for printing…"), tr("Cancel"), 0, pages.size(), this);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(false);
+    progress.show();
+    QPainter painter;
+    if (!painter.begin(&printer)) {
+        QMessageBox::critical(this, tr("Print failed"), tr("Could not start the print job. Check the selected printer."));
+        return;
+    }
+    bool failed = false;
+    bool cancelled = false;
+    for (int i = 0; i < pages.size(); ++i) {
+        progress.setValue(i);
+        QCoreApplication::processEvents();
+        if (progress.wasCanceled() || !document) { cancelled = true; break; }
+        if (i > 0 && !printer.newPage()) { failed = true; break; }
+        const QSizeF pageSize = document->pagePointSize(pages.at(i));
+        const QRectF printable = printer.pageLayout().paintRectPixels(printer.resolution());
+        if (pageSize.isEmpty() || printable.isEmpty()) { failed = true; break; }
+        QSizeF target = pageSize.scaled(printable.size(), Qt::KeepAspectRatio);
+        // Bound the raster to roughly 200 DPI and 16 million pixels per page.
+        const qreal dpiScale = qMin<qreal>(1.0, 200.0 / qMax(1, printer.resolution()));
+        QSizeF raster = target * dpiScale;
+        const qreal pixels = raster.width() * raster.height();
+        if (pixels > 16000000.0) raster *= qSqrt(16000000.0 / pixels);
+        const QSize imageSize(qMax(1, qRound(raster.width())), qMax(1, qRound(raster.height())));
+        const QImage image = document->render(pages.at(i), imageSize);
+        if (image.isNull()) { failed = true; break; }
+        const QRectF targetRect(QPointF((printable.width() - target.width()) / 2,
+                                        (printable.height() - target.height()) / 2), target);
+        painter.fillRect(targetRect, Qt::white);
+        painter.drawImage(targetRect, image);
+    }
+    if (cancelled || failed) printer.abort();
+    const bool ended = painter.end();
+    progress.close();
+    if (failed || (!cancelled && !ended))
+        QMessageBox::critical(this, tr("Print failed"), tr("The print job could not be completed. Some pages may have already been sent to the printer."));
 }
 
 void MainWindow::loadBookmarks()

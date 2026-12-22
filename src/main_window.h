@@ -43,6 +43,7 @@ private:
     void recordRead(const QString &filePath);
     void refreshFrequentFiles();
     void renderFrequentPreview(int generation, int row);
+    void printDocument();
 
     QPdfDocument *document_ = nullptr;
     QPdfView *viewer_ = nullptr;
@@ -59,6 +60,7 @@ private:
     QLabel *searchStatus_ = nullptr;
     QAction *searchPrevious_ = nullptr;
     QAction *searchNext_ = nullptr;
+    QAction *printAction_ = nullptr;
     QAction *previousPageAction_ = nullptr;
     QAction *nextPageAction_ = nullptr;
     QList<QAction *> zoomActions_;
