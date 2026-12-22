@@ -2,6 +2,8 @@
 
 #include <QAction>
 #include <QDockWidget>
+#include <QDateTime>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
@@ -17,7 +19,9 @@
 #include <QPdfDocument>
 #include <QPdfBookmarkModel>
 #include <QPdfPageNavigator>
+#include <QPdfSearchModel>
 #include <QPdfView>
+#include <QPainter>
 #include <QSignalBlocker>
 #include <QSettings>
 #include <QPushButton>
@@ -26,10 +30,13 @@
 #include <QSpinBox>
 #include <QStyle>
 #include <QToolBar>
+#include <QShortcut>
 #include <QTabWidget>
+#include <QTimer>
 #include <QTreeView>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <algorithm>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -38,13 +45,48 @@ MainWindow::MainWindow(QWidget *parent)
     resize(1000, 700);
 
     centralStack_ = new QStackedWidget(this);
-    viewer_ = new QPdfView(centralStack_);
-    viewer_->setPageMode(QPdfView::PageMode::MultiPage);
-    auto *placeholder = new QLabel(tr("Open a PDF to start reading."), centralStack_);
-    placeholder->setAlignment(Qt::AlignCenter);
-    centralStack_->addWidget(placeholder);
-    centralStack_->addWidget(viewer_);
+    documentTabs_ = new QTabWidget(centralStack_);
+    documentTabs_->setTabsClosable(true);
+    documentTabs_->setMovable(true);
+    auto *home = new QWidget(centralStack_);
+    auto *homeLayout = new QVBoxLayout(home);
+    homeLayout->setContentsMargins(32, 24, 32, 24);
+    auto *heading = new QLabel(tr("Frequently Read"), home);
+    QFont headingFont = heading->font();
+    headingFont.setPointSize(headingFont.pointSize() + 4);
+    headingFont.setBold(true);
+    heading->setFont(headingFont);
+    frequentMessage_ = new QLabel(home);
+    frequentMessage_->setWordWrap(true);
+    frequentFiles_ = new QListWidget(home);
+    frequentFiles_->setToolTip(tr("Double-click a file to open it"));
+    frequentFiles_->setViewMode(QListView::IconMode);
+    frequentFiles_->setResizeMode(QListView::Adjust);
+    frequentFiles_->setMovement(QListView::Static);
+    frequentFiles_->setIconSize(QSize(200, 140));
+    frequentFiles_->setGridSize(QSize(230, 185));
+    frequentFiles_->setWordWrap(false);
+    frequentFiles_->setTextElideMode(Qt::ElideMiddle);
+    frequentFiles_->setFrameShape(QFrame::NoFrame);
+    homeLayout->addWidget(heading);
+    homeLayout->addWidget(frequentMessage_);
+    homeLayout->addWidget(frequentFiles_);
+    auto *openFromHome = new QPushButton(tr("Open a document…"), home);
+    openFromHome->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
+    homeLayout->addWidget(openFromHome, 0, Qt::AlignLeft);
+    centralStack_->addWidget(home);
+    centralStack_->addWidget(documentTabs_);
     setCentralWidget(centralStack_);
+    connect(frequentFiles_, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+        openDocument(item->data(Qt::UserRole).toString());
+    });
+    refreshFrequentFiles();
+    connect(documentTabs_, &QTabWidget::currentChanged, this, &MainWindow::activateTab);
+    connect(documentTabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
+        QWidget *page = documentTabs_->widget(index);
+        documentTabs_->removeTab(index);
+        page->deleteLater();
+    });
 
     auto *sidebar = new QDockWidget(tr("Navigation"), this);
     sidebar->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -116,16 +158,21 @@ MainWindow::MainWindow(QWidget *parent)
         if (!filePath.isEmpty())
             openDocument(filePath);
     });
+    connect(openFromHome, &QPushButton::clicked, openAction, &QAction::trigger);
     fileMenu->addSeparator();
     QAction *exitAction = fileMenu->addAction(tr("E&xit"));
     exitAction->setShortcut(QKeySequence::Quit);
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
 
-    QToolBar *navigationBar = addToolBar(tr("Reading"));
-    navigationBar->setMovable(false);
+    QToolBar *fileBar = addToolBar(tr("File"));
+    fileBar->setMovable(false);
     openAction->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
     openAction->setToolTip(tr("Open PDF"));
-    navigationBar->addAction(openAction);
+    fileBar->addAction(openAction);
+    readingBar_ = addToolBar(tr("Reading"));
+    QToolBar *navigationBar = readingBar_;
+    navigationBar->setMovable(false);
+    navigationBar->hide();
     previousPageAction_ = navigationBar->addAction(tr("Previous page"));
     previousPageAction_->setIcon(style()->standardIcon(QStyle::SP_ArrowLeft));
     previousPageAction_->setShortcut(QKeySequence(Qt::Key_PageUp));
@@ -144,9 +191,6 @@ MainWindow::MainWindow(QWidget *parent)
     zoomLabel_ = new QLabel(tr("—"), navigationBar);
     zoomLabel_->setToolTip(tr("Zoom percentage"));
     navigationBar->addWidget(zoomLabel_);
-    connect(viewer_, &QPdfView::zoomFactorChanged, this, [this](qreal factor) {
-        zoomLabel_->setText(tr("%1%").arg(qRound(factor * 100)));
-    });
 
     navigationBar->addSeparator();
     QAction *zoomOutAction = navigationBar->addAction(tr("Zoom out"));
@@ -175,8 +219,6 @@ MainWindow::MainWindow(QWidget *parent)
         if (document_)
             viewer_->pageNavigator()->jump(page - 1, QPointF(), 0);
     });
-    connect(viewer_->pageNavigator(), &QPdfPageNavigator::currentPageChanged,
-            this, &MainWindow::updatePageStatus);
     connect(zoomInAction, &QAction::triggered, this, [this]() { changeZoom(1.2); });
     connect(zoomOutAction, &QAction::triggered, this, [this]() { changeZoom(1.0 / 1.2); });
     connect(fitWidthAction, &QAction::triggered, this, [this]() {
@@ -189,6 +231,35 @@ MainWindow::MainWindow(QWidget *parent)
     connect(continuousAction, &QAction::triggered, this, [this]() {
         viewer_->setPageMode(QPdfView::PageMode::MultiPage);
         viewer_->setZoomMode(QPdfView::ZoomMode::FitToWidth);
+    });
+    navigationBar->addSeparator();
+    searchInput_ = new QLineEdit(navigationBar);
+    searchInput_->setPlaceholderText(tr("Find in document"));
+    searchInput_->setToolTip(tr("Find text in the current PDF"));
+    searchInput_->setClearButtonEnabled(true);
+    searchInput_->setEnabled(false);
+    navigationBar->addWidget(searchInput_);
+    searchPrevious_ = navigationBar->addAction(style()->standardIcon(QStyle::SP_ArrowLeft), tr("Previous result"));
+    searchPrevious_->setToolTip(tr("Previous search result"));
+    searchNext_ = navigationBar->addAction(style()->standardIcon(QStyle::SP_ArrowRight), tr("Next result"));
+    searchNext_->setToolTip(tr("Next search result"));
+    searchStatus_ = new QLabel(navigationBar);
+    navigationBar->addWidget(searchStatus_);
+    searchPrevious_->setEnabled(false);
+    searchNext_->setEnabled(false);
+    connect(searchInput_, &QLineEdit::textChanged, this, [this](const QString &text) {
+        if (viewer_) {
+            viewer_->setCurrentSearchResultIndex(-1);
+            viewer_->searchModel()->setSearchString(text);
+            updateSearch();
+        }
+    });
+    connect(searchInput_, &QLineEdit::returnPressed, this, [this]() { navigateSearch(1); });
+    connect(searchPrevious_, &QAction::triggered, this, [this]() { navigateSearch(-1); });
+    connect(searchNext_, &QAction::triggered, this, [this]() { navigateSearch(1); });
+    auto *findShortcut = new QShortcut(QKeySequence::Find, this);
+    connect(findShortcut, &QShortcut::activated, this, [this]() {
+        if (viewer_) { searchInput_->setFocus(); searchInput_->selectAll(); }
     });
     previousPageAction_->setEnabled(false);
     nextPageAction_->setEnabled(false);
@@ -244,32 +315,205 @@ void MainWindow::openDocument(const QString &filePath)
         return;
     }
 
-    QPdfDocument *oldDocument = document_;
-    document_ = candidate;
-    currentFilePath_ = QFileInfo(filePath).absoluteFilePath();
-    viewer_->setDocument(document_);
-    viewer_->pageNavigator()->clear();
-    outlineModel_->setDocument(document_);
-    outlineMessage_->setText(outlineModel_->rowCount() == 0 ? tr("This PDF has no outline.") : QString());
-    outlineMessage_->setVisible(outlineModel_->rowCount() == 0);
-    addBookmark_->setEnabled(document_->pageCount() > 0);
-    loadBookmarks();
-    centralStack_->setCurrentWidget(viewer_);
-    if (oldDocument)
-        oldDocument->deleteLater();
+    auto *view = new QPdfView(documentTabs_);
+    candidate->setParent(view);
+    view->setProperty("filePath", QFileInfo(filePath).absoluteFilePath());
+    view->setPageMode(QPdfView::PageMode::MultiPage);
+    view->setDocument(candidate);
+    auto *search = new QPdfSearchModel(view);
+    search->setDocument(candidate);
+    view->setSearchModel(search);
+    view->setCurrentSearchResultIndex(-1);
+    connect(search, &QAbstractItemModel::rowsInserted, this, [this, view]() {
+        if (viewer_ == view) updateSearch();
+    });
+    connect(search, &QAbstractItemModel::modelReset, this, [this, view]() {
+        if (viewer_ == view) updateSearch();
+    });
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    connect(search, &QPdfSearchModel::statusChanged, this, [this, view]() {
+        if (viewer_ == view) updateSearch();
+    });
+#endif
+    view->setZoomMode(QPdfView::ZoomMode::FitInView);
+    connect(view->pageNavigator(), &QPdfPageNavigator::currentPageChanged, this,
+            [this, view](int page) { if (view == viewer_) updatePageStatus(page); });
+    connect(view, &QPdfView::zoomFactorChanged, this, [this, view](qreal factor) {
+        if (view == viewer_) zoomLabel_->setText(tr("%1%").arg(qRound(factor * 100)));
+    });
+    const int index = documentTabs_->addTab(view, QFileInfo(filePath).fileName());
+    documentTabs_->setTabToolTip(index, QFileInfo(filePath).absoluteFilePath());
+    documentTabs_->setCurrentIndex(index);
+    activateTab(index);
+    recordRead(filePath);
+}
 
+void MainWindow::activateTab(int index)
+{
+    viewer_ = qobject_cast<QPdfView *>(documentTabs_->widget(index));
+    document_ = viewer_ ? viewer_->document() : nullptr;
+    currentFilePath_ = viewer_ ? viewer_->property("filePath").toString() : QString();
+    outlineModel_->setDocument(document_);
+    outlineMessage_->setText(document_ ? tr("This PDF has no outline.") : tr("Open a PDF to see its outline."));
+    outlineMessage_->setVisible(!document_ || outlineModel_->rowCount() == 0);
+    bookmarks_->clear();
+    const int count = document_ ? document_->pageCount() : 0;
+    if (document_) loadBookmarks();
+    addBookmark_->setEnabled(count > 0);
+    pageInput_->setEnabled(count > 0);
+    {
+        const QSignalBlocker blocker(pageInput_);
+        pageInput_->setRange(1, qMax(1, count));
+        pageInput_->setValue(viewer_ ? qBound(1, viewer_->pageNavigator()->currentPage() + 1, qMax(1, count)) : 1);
+    }
+    pageTotalLabel_->setText(tr("of %1").arg(count));
+    previousPageAction_->setEnabled(false);
+    nextPageAction_->setEnabled(false);
+    for (QAction *action : zoomActions_) action->setEnabled(count > 0);
+    zoomLabel_->setText(viewer_ ? tr("%1%").arg(qRound(viewer_->zoomFactor() * 100)) : tr("—"));
+    {
+        const QSignalBlocker blocker(searchInput_);
+        searchInput_->setText(viewer_ ? viewer_->searchModel()->searchString() : QString());
+    }
+    searchInput_->setEnabled(viewer_ != nullptr);
+    updateSearch();
+    if (viewer_ && count > 0) updatePageStatus(viewer_->pageNavigator()->currentPage());
+    centralStack_->setCurrentIndex(viewer_ ? 1 : 0);
+    readingBar_->setVisible(viewer_ != nullptr);
+    if (!viewer_) refreshFrequentFiles();
+    statusBar()->showMessage(document_ ? tr("%1 pages").arg(count) : tr("Ready"));
     updateWindowTitle();
-    pageInput_->setEnabled(document_->pageCount() > 0);
-    pageInput_->setRange(1, qMax(1, document_->pageCount()));
-    pageTotalLabel_->setText(tr("of %1").arg(document_->pageCount()));
-    previousPageAction_->setEnabled(document_->pageCount() > 1);
-    nextPageAction_->setEnabled(document_->pageCount() > 1);
-    for (QAction *action : zoomActions_)
-        action->setEnabled(document_->pageCount() > 0);
-    viewer_->setZoomMode(QPdfView::ZoomMode::FitInView);
-    zoomLabel_->setText(tr("%1%").arg(qRound(viewer_->zoomFactor() * 100)));
-    updatePageStatus(viewer_->pageNavigator()->currentPage());
-    statusBar()->showMessage(tr("%1 pages").arg(document_->pageCount()));
+}
+
+void MainWindow::recordRead(const QString &filePath)
+{
+    const QFileInfo info(filePath);
+    QString path = info.canonicalFilePath();
+    if (path.isEmpty()) path = QDir::cleanPath(info.absoluteFilePath());
+    QSettings settings;
+    QVariantList history = settings.value(QStringLiteral("readingHistory/files")).toList();
+    QVariantMap entry;
+    for (int i = 0; i < history.size(); ++i) {
+        const QVariantMap existing = history.at(i).toMap();
+#ifdef Q_OS_WIN
+        const bool samePath = QString::compare(existing.value(QStringLiteral("path")).toString(), path, Qt::CaseInsensitive) == 0;
+#else
+        const bool samePath = existing.value(QStringLiteral("path")).toString() == path;
+#endif
+        if (samePath) { entry = existing; history.removeAt(i); break; }
+    }
+    entry.insert(QStringLiteral("path"), path);
+    entry.insert(QStringLiteral("count"), entry.value(QStringLiteral("count")).toLongLong() + 1);
+    entry.insert(QStringLiteral("lastOpened"), QDateTime::currentMSecsSinceEpoch());
+    history.prepend(entry);
+    while (history.size() > 100) history.removeLast();
+    settings.setValue(QStringLiteral("readingHistory/files"), history);
+}
+
+void MainWindow::refreshFrequentFiles()
+{
+    const int generation = ++previewGeneration_;
+    frequentFiles_->clear();
+    QSettings settings;
+    QVariantList history = settings.value(QStringLiteral("readingHistory/files")).toList();
+    std::sort(history.begin(), history.end(), [](const QVariant &a, const QVariant &b) {
+        const QVariantMap left = a.toMap(), right = b.toMap();
+        const qlonglong leftCount = left.value(QStringLiteral("count")).toLongLong();
+        const qlonglong rightCount = right.value(QStringLiteral("count")).toLongLong();
+        if (leftCount != rightCount) return leftCount > rightCount;
+        return left.value(QStringLiteral("lastOpened")).toLongLong() > right.value(QStringLiteral("lastOpened")).toLongLong();
+    });
+    for (const QVariant &value : history) {
+        const QVariantMap entry = value.toMap();
+        const QString path = entry.value(QStringLiteral("path")).toString();
+        if (path.isEmpty()) continue;
+        const QFileInfo info(path);
+        auto *item = new QListWidgetItem(info.fileName(), frequentFiles_);
+        item->setData(Qt::UserRole, path);
+        item->setToolTip(info.exists() ? QDir::toNativeSeparators(path)
+                                      : tr("File not found: %1").arg(QDir::toNativeSeparators(path)));
+        QPixmap placeholder(200, 140);
+        placeholder.fill(QColor(235, 235, 235));
+        QPainter painter(&placeholder);
+        painter.setPen(QColor(120, 120, 120));
+        painter.drawRect(0, 0, 199, 139);
+        painter.drawText(placeholder.rect().adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWordWrap,
+                         info.exists() ? tr("Preview unavailable") : tr("File not found"));
+        painter.end();
+        item->setIcon(QIcon(placeholder));
+        if (frequentFiles_->count() == 20) break;
+    }
+    frequentMessage_->setText(frequentFiles_->count() == 0
+        ? tr("Open a PDF to start building your reading list.")
+        : tr("Select a file to open it again."));
+    frequentFiles_->setVisible(frequentFiles_->count() > 0);
+    if (frequentFiles_->count() > 0)
+        QTimer::singleShot(0, this, [this, generation]() { renderFrequentPreview(generation, 0); });
+}
+
+void MainWindow::renderFrequentPreview(int generation, int row)
+{
+    if (generation != previewGeneration_ || centralStack_->currentIndex() != 0 || row >= frequentFiles_->count())
+        return;
+    QListWidgetItem *item = frequentFiles_->item(row);
+    const QString path = item->data(Qt::UserRole).toString();
+    QPdfDocument preview(this);
+    if (preview.load(path) == QPdfDocument::Error::None && preview.pageCount() > 0) {
+        const QSizeF pageSize = preview.pagePointSize(0);
+        if (pageSize.width() > 0 && pageSize.height() > 0) {
+            const int height = qRound(qBound<qreal>(1.0, 200.0 * pageSize.height() / pageSize.width(), 1024.0));
+            const QImage page = preview.render(0, QSize(200, height));
+            if (!page.isNull()) {
+                QPixmap thumbnail(200, 140);
+                thumbnail.fill(Qt::white);
+                QPainter painter(&thumbnail);
+                painter.drawImage(QPoint(0, 0), page);
+                painter.setPen(QColor(120, 120, 120));
+                painter.drawRect(0, 0, 199, 139);
+                painter.end();
+                item->setIcon(QIcon(thumbnail));
+            }
+        }
+    }
+    QTimer::singleShot(0, this, [this, generation, row]() { renderFrequentPreview(generation, row + 1); });
+}
+
+void MainWindow::updateSearch()
+{
+    if (!viewer_ || searchInput_->text().isEmpty()) {
+        searchStatus_->clear();
+        searchPrevious_->setEnabled(false);
+        searchNext_->setEnabled(false);
+        return;
+    }
+    QPdfSearchModel *model = viewer_->searchModel();
+    const int count = model->rowCount(QModelIndex());
+    searchPrevious_->setEnabled(count > 0);
+    searchNext_->setEnabled(count > 0);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    if (model->status() == QPdfSearchModel::Status::Searching) {
+        searchStatus_->setText(tr("Searching… (%1)").arg(count));
+        return;
+    }
+#endif
+    const int current = viewer_->currentSearchResultIndex();
+    searchStatus_->setText(count == 0 ? tr("No results")
+        : current >= 0 && current < count ? tr("%1 / %2").arg(current + 1).arg(count)
+                                          : tr("%1 results").arg(count));
+}
+
+void MainWindow::navigateSearch(int direction)
+{
+    if (!viewer_) return;
+    QPdfSearchModel *model = viewer_->searchModel();
+    const int count = model->rowCount(QModelIndex());
+    if (count == 0) return;
+    const int current = viewer_->currentSearchResultIndex();
+    const int next = current < 0 || current >= count ? (direction > 0 ? 0 : count - 1)
+                                                     : (current + direction + count) % count;
+    viewer_->setCurrentSearchResultIndex(next);
+    viewer_->pageNavigator()->jump(model->resultAtIndex(next));
+    updateSearch();
 }
 
 void MainWindow::loadBookmarks()
@@ -339,7 +583,8 @@ void MainWindow::dropEvent(QDropEvent *event)
 {
     const QList<QUrl> urls = event->mimeData()->urls();
     if (!urls.isEmpty() && urls.first().isLocalFile()) {
-        openDocument(urls.first().toLocalFile());
+        for (const QUrl &url : urls)
+            if (url.isLocalFile()) openDocument(url.toLocalFile());
         event->acceptProposedAction();
         return;
     }

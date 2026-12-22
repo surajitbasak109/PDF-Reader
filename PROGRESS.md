@@ -7,17 +7,25 @@
 - Milestone 3 implementation: added previous/next page actions, validated page number entry, current/total page feedback, zoom in/out, fit width, fit page, and keyboard shortcuts.
 - Added a right sidebar with the document outline and page bookmarks stored in application settings.
 - Added an open toolbar icon, previous/next arrow icons, zoom percentage and a fit-width continuous mode. Fit page switches to single-page mode.
+- Added closable, movable document tabs. Each tab owns its viewer and document, and the toolbar and sidebar follow the active tab; dropping multiple local files opens multiple tabs.
+- Added per-tab text search with previous/next navigation, result feedback, highlighting and Ctrl+F. Qt 6.6 is now the minimum version for the PDF view search API.
+- Added a frequently read overview on the empty screen and hide the reading toolbar when no document is open; the Open button remains available.
+- Changed the overview to a grid of first-page previews and filenames, with an Open a document button. Missing or protected files show a placeholder; previews are generated on demand and are not saved.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
-- Configured and built the Release app with Visual Studio 2022 and Qt 6.12.1, including the sidebar changes. GUI interactions and PDF behavior remain unverified.
+- Configured and built the Release app with Visual Studio 2022 and Qt 6.12.1; rebuilt successfully after adding document tabs and search. GUI interactions and PDF behavior remain unverified.
+- The home screen changes compiled and built successfully in `build-home`; linking in `build-msvc` failed because the existing executable could not be opened for writing. The overview and history persistence have not been checked in the GUI.
+- Built the thumbnail overview in `build-preview` after the existing `build-home` executable could not be opened for writing. Thumbnail appearance and interactions have not been checked in the GUI.
 
 ## Decisions and limitations
 - Added the Qt 6 Pdf and PdfWidgets CMake components and uses the built-in PDFium-based viewer path specified by the plan.
-- Drag-and-drop opens the first local file in a drop operation.
+- Drag-and-drop accepts local files and opens each in a separate tab.
 - The viewer uses Qt's multi-page continuous mode; fit page and fit width are available from the reading toolbar.
 - Password handling depends on the installed Qt PDF backend returning `IncorrectPassword`; unsupported encryption methods are reported to the user.
+- Qt's search model does not expose a case-sensitive option; match case remains planned. Scanned PDFs without embedded text are not searchable.
+- The overview ranks up to 20 files by successful opens, breaking ties by recency. Up to 100 file paths, counts and open timestamps are stored locally in QSettings; document contents and passwords are not stored there. Preview generation runs one file at a time on the UI thread, so complex PDFs may briefly slow the overview.
 - No license has been selected. Open-source distribution requires choosing and adding a license.
 
 ## Next step
-- Implement multi-document tabs and the remaining requested toolbar actions described in the implementation plan; exercise PDF opening, navigation, outline and bookmark persistence in the GUI.
+- Exercise tab switching, search, PDF opening, navigation, outline and bookmark persistence in the GUI; implement case-sensitive search and the remaining toolbar actions described in the implementation plan.

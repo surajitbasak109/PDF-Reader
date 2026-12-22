@@ -15,6 +15,9 @@ class QPdfBookmarkModel;
 class QTreeView;
 class QListWidget;
 class QPushButton;
+class QTabWidget;
+class QLineEdit;
+class QToolBar;
 
 class MainWindow final : public QMainWindow
 {
@@ -34,13 +37,28 @@ private:
     void changeZoom(qreal factor);
     void loadBookmarks();
     void saveBookmarks();
+    void activateTab(int index);
+    void updateSearch();
+    void navigateSearch(int direction);
+    void recordRead(const QString &filePath);
+    void refreshFrequentFiles();
+    void renderFrequentPreview(int generation, int row);
 
     QPdfDocument *document_ = nullptr;
     QPdfView *viewer_ = nullptr;
     QStackedWidget *centralStack_ = nullptr;
+    QTabWidget *documentTabs_ = nullptr;
+    QToolBar *readingBar_ = nullptr;
+    QListWidget *frequentFiles_ = nullptr;
+    QLabel *frequentMessage_ = nullptr;
+    int previewGeneration_ = 0;
     QSpinBox *pageInput_ = nullptr;
     QLabel *pageTotalLabel_ = nullptr;
     QLabel *zoomLabel_ = nullptr;
+    QLineEdit *searchInput_ = nullptr;
+    QLabel *searchStatus_ = nullptr;
+    QAction *searchPrevious_ = nullptr;
+    QAction *searchNext_ = nullptr;
     QAction *previousPageAction_ = nullptr;
     QAction *nextPageAction_ = nullptr;
     QList<QAction *> zoomActions_;
