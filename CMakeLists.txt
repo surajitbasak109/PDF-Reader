@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(pdf-reader VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+qt_standard_project_setup()
+
+qt_add_executable(pdf-reader
+    src/main.cpp
+    src/main_window.cpp
+    src/main_window.h
+)
+
+target_link_libraries(pdf-reader PRIVATE Qt6::Widgets)
+
+set_target_properties(pdf-reader PROPERTIES
+    WIN32_EXECUTABLE TRUE
+    MACOSX_BUNDLE TRUE
+)
