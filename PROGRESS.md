@@ -54,8 +54,9 @@
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - The project source uses MIT. Qt and bundled components keep their own licenses; required third-party notices still need review for a release package.
-- Inspection found a mixed Qt kit: the Core DLL and CMake package report 6.12.1, while QtPdf and QtPdfWidgets DLLs and CMake package files report 6.140.1. The PDF attribution pages in that directory are also labelled 6.140.1, so matching notices cannot be prepared from this install. Added a configure-time check that rejects mismatched Qt components. Earlier builds used this mixed kit and should not be treated as release validation.
+- Inspection found a mixed Qt 6.12.1 kit: Core is 6.12.1, while QtPdf and QtPdfWidgets are 6.140.1. Added a configure-time check that rejects mismatched Qt components. Earlier builds using this kit should not be treated as release validation.
+- Configured and built Release successfully with the consistent Qt 6.11.3 MinGW kit and MinGW 13.1 in `build-qt6113`. A launch smoke check loaded Qt6Core, Qt6Pdf, Qt6PdfWidgets, and Qt6Widgets from that kit. GUI behavior and portable deployment remain unverified.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Review and bundle third-party license notices for Windows distribution. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence.
+- Prepare a portable Windows folder with the consistent Qt 6.11.3 MinGW kit and include its matching third-party notices. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence.
