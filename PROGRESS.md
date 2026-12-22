@@ -19,6 +19,7 @@
 - Added File > Recent documents, listing up to ten recently opened PDFs and handling missing files through the same history controls.
 - The Open dialog accepts multiple PDFs, and File > Close tab provides the standard close shortcut for the active tab.
 - Added a View menu to show or hide the navigation sidebar and access the existing zoom and page fitting actions.
+- Added a Windows portable-folder deployment helper using the installed Qt kit's `windeployqt`.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
@@ -32,6 +33,7 @@
 - Built the recent documents menu successfully in `build-msvc`; menu behavior and missing-file handling have not been checked in the GUI.
 - Built multi-file open and close-tab changes successfully in `build-icons`; multi-selection, cancellation and the keyboard shortcut have not been checked in the GUI.
 - Built the View menu successfully in `build-print`; sidebar toggling and menu actions have not been checked in the GUI.
+- Ran `cmake -DQT_ROOT=C:/Qt/6.12.1/msvc2022_64 -DBUILD_DIR=build-print -DOUTPUT_DIR=build-print/portable -P scripts/deploy-windows.cmake` successfully. Confirmed the copied executable matches the Release build and that Qt PDF, PDF Widgets, Print Support and the Windows platform plugin are present. Launching from the folder and checking it on a clean Windows machine remain outstanding.
 
 ## Decisions and limitations
 - Added the Qt 6 Pdf and PdfWidgets CMake components and uses the built-in PDFium-based viewer path specified by the plan.
@@ -45,6 +47,7 @@
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - No license has been selected. Open-source distribution requires choosing and adding a license.
+- Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
-- Exercise printing and tab switching, search, PDF opening, navigation, outline and bookmark persistence in the GUI; implement case-sensitive search and the remaining toolbar actions described in the implementation plan.
+- Exercise the staged Windows folder on a clean system and verify printing, tabs, search, PDF opening and persistence in the GUI; implement case-sensitive search and the remaining toolbar actions described in the implementation plan.

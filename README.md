@@ -22,6 +22,16 @@ cmake --build build --config Release
 
 For a Qt kit configured on `PATH`, omit `CMAKE_PREFIX_PATH`.
 
+## Prepare a Windows portable folder
+
+After building a Release version with the MSVC Qt kit, run:
+
+```powershell
+cmake -DQT_ROOT="C:/Qt/<version>/msvc2022_64" -DBUILD_DIR="build-msvc" -DOUTPUT_DIR="build-msvc/portable" -P scripts/deploy-windows.cmake
+```
+
+Use the build directory from your CMake command and an empty output directory. The script copies the executable and uses Qt's `windeployqt` to collect Qt libraries and plugins. Run `pdf-reader.exe` from that directory. The target machine may also need the official Microsoft Visual C++ Redistributable. Clean-machine testing, third-party notices, license selection and signing remain to be completed before public distribution.
+
 ## Build and run on Linux or macOS
 
 Install CMake, a C++17 compiler, and Qt 6 Widgets through the platform's package manager or the official Qt installer. Then run:
@@ -36,7 +46,7 @@ Platform-specific package names and Qt setup vary. These platforms have not yet 
 
 ## Project status
 
-The app can open local PDFs in multiple tabs, reports loading errors, prompts for a password when Qt reports a protected document, and accepts files dropped onto the window. It also provides printing, page navigation, zoom controls, text search, an outline, and saved page bookmarks in the right sidebar. Case-sensitive search, preferences, and packaging remain planned work in [pdf-reader-implementation-plan.md](pdf-reader-implementation-plan.md).
+The app can open local PDFs in multiple tabs, reports loading errors, prompts for a password when Qt reports a protected document, and accepts files dropped onto the window. It also provides printing, page navigation, zoom controls, text search, an outline, and saved page bookmarks in the right sidebar. Case-sensitive search and validated public distribution remain planned work in [pdf-reader-implementation-plan.md](pdf-reader-implementation-plan.md).
 
 When no PDF is open, the home screen shows frequently opened files with first-page previews. File paths, open counts, and timestamps are stored locally in application settings; PDF contents, previews, and passwords are not stored there.
 
