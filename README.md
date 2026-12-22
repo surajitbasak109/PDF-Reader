@@ -30,7 +30,7 @@ After building a Release version with the MSVC Qt kit, run:
 cmake -DQT_ROOT="C:/Qt/<version>/msvc2022_64" -DBUILD_DIR="build-msvc" -DOUTPUT_DIR="build-msvc/portable" -P scripts/deploy-windows.cmake
 ```
 
-Use the build directory from your CMake command and an empty output directory. The script copies the executable and uses Qt's `windeployqt` to collect Qt libraries and plugins. Run `pdf-reader.exe` from that directory. The target machine may also need the official Microsoft Visual C++ Redistributable. Clean-machine testing, third-party notices, license selection and signing remain to be completed before public distribution.
+Use the build directory from your CMake command and an empty output directory. The script copies the executable and uses Qt's `windeployqt` to collect Qt libraries and plugins. Run `pdf-reader.exe` from that directory. The target machine may also need the official Microsoft Visual C++ Redistributable. Clean-machine testing, third-party notice review, and signing remain before public binary distribution.
 
 ## Build and run on Linux or macOS
 
@@ -76,4 +76,4 @@ The app also remembers the window geometry and the last page and display setting
 
 ## License
 
-The PDF Reader project source is available under the MIT License in [LICENSE](LICENSE). Qt and other bundled third-party components retain their own licenses and notices. Review and include the required notices for each dependency when distributing a packaged build; the MIT license for this repository does not replace those terms.
+The PDF Reader project source is available under the MIT License in [LICENSE](LICENSE). Qt and other bundled third-party components retain their own licenses and notices. Review and include the required notices for each dependency when distributing a packaged build; the MIT license for this repository does not replace those terms. The current portable deployment helper does not assemble those third-party notices.

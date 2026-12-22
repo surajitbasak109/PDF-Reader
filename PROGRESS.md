@@ -54,6 +54,7 @@
 - Reading positions are bounded to 100 paths. If multiple tabs show the same PDF when exiting, the active tab's position is saved last. Scroll offset within a page is not restored.
 - Clearing the frequently read history removes its paths, counts and timestamps only; saved bookmarks and reading positions remain.
 - The project source uses MIT. Qt and bundled components keep their own licenses; required third-party notices still need review for a release package.
+- The Qt 6.12.1 installation contains version-matched Qt PDF attribution pages for PDFium and its bundled components. The deployment helper does not yet bundle these notices; do not treat the current portable folder as release-ready.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
 ## Next step
