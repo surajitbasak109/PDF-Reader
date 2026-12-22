@@ -18,6 +18,7 @@ foreach(component IN ITEMS Widgets Pdf PdfWidgets PrintSupport)
 endforeach()
 
 qt_standard_project_setup()
+set(CMAKE_AUTORCC ON)
 
 qt_add_executable(pdf-reader
     src/main.cpp
@@ -31,6 +32,8 @@ if(WIN32)
     set(APP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/pdf-reader.ico")
     configure_file(assets/pdf-reader.rc.in "${CMAKE_CURRENT_BINARY_DIR}/pdf-reader-icon.rc" @ONLY)
     target_sources(pdf-reader PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/pdf-reader-icon.rc")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/pdf-reader-icon.rc"
+        PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/pdf-reader.ico")
 endif()
 
 target_link_libraries(pdf-reader PRIVATE Qt6::Widgets Qt6::Pdf Qt6::PdfWidgets Qt6::PrintSupport)

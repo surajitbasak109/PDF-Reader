@@ -3,6 +3,7 @@
 ## Completed
 - Added startup support for local PDF paths, including Windows Open with.
 - Added a custom PDF Reader icon with a folded PDF page, open-book shape, coral bookmark, and teal reading accent. The PNG is embedded for the window icon, and a multi-size ICO is compiled into Windows executables.
+- Simplified the icon with larger shapes after the title-bar version proved too subtle. Enabled CMake AUTORCC so the window icon resource is compiled, and added the ICO as a tracked resource dependency so icon edits rebuild the executable.
 - Added an MIT license for the PDF Reader project source and documented that third-party components retain their own license terms.
 - Match-case search detaches Qt's case-insensitive highlight model while retaining filtered result counts and navigation.
 - Milestone 1 implementation: added a CMake Qt 6 Widgets application shell with a central placeholder and File > Exit action.
@@ -58,6 +59,7 @@
 - Inspection found a mixed Qt 6.12.1 kit: Core is 6.12.1, while QtPdf and QtPdfWidgets are 6.140.1. Added a configure-time check that rejects mismatched Qt components. Earlier builds using this kit should not be treated as release validation.
 - Configured and built Release successfully with the consistent Qt 6.11.3 MinGW kit and MinGW 13.1 in `build-qt6113`. A launch smoke check loaded Qt6Core, Qt6Pdf, Qt6PdfWidgets, and Qt6Widgets from that kit. GUI behavior and portable deployment remain unverified.
 - Rebuilt and restaged after adding the icon. The executable contains a Windows resource section with the icon, and the 16-pixel associated icon was extracted and inspected. Manual taskbar and title-bar appearance remains unverified.
+- Rebuilt after enabling AUTORCC, confirming CMake generated and compiled the Qt resource file. Restaged the portable app and extracted its 16-pixel executable icon to verify the updated, higher-contrast artwork.
 - Extended the Windows deployment helper to support both `Release/` and single-configuration build layouts and optional compiler runtimes. Staged `build-qt6113/portable` with Qt 6.11.3 MinGW and compiler runtimes. With PATH limited to Windows system directories, the app stayed running and loaded Qt PDF and MinGW runtime DLLs from the staged folder. GUI interaction and clean-machine behavior remain unverified.
 - Portable staging excludes the compiler runtime; the target may require the official Microsoft Visual C++ Redistributable. License and third-party notice review, signing, and clean-machine validation remain before public distribution.
 
