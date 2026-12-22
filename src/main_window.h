@@ -40,6 +40,7 @@ private:
     void loadBookmarks();
     void saveBookmarks();
     void activateTab(int index);
+    void closeTab(int index);
     void updateSearch();
     void navigateSearch(int direction);
     void recordRead(const QString &filePath);
@@ -68,6 +69,7 @@ private:
     QAction *searchPrevious_ = nullptr;
     QAction *searchNext_ = nullptr;
     QAction *printAction_ = nullptr;
+    QAction *closeTabAction_ = nullptr;
     QAction *previousPageAction_ = nullptr;
     QAction *nextPageAction_ = nullptr;
     QList<QAction *> zoomActions_;

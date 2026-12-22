@@ -17,6 +17,7 @@
 - Added local persistence for window geometry and each PDF's last page, zoom mode, zoom factor, and page mode on tab close or normal exit.
 - Added controls to remove an item or clear the frequently read history, and a helpful prompt when an entry's file is missing.
 - Added File > Recent documents, listing up to ten recently opened PDFs and handling missing files through the same history controls.
+- The Open dialog accepts multiple PDFs, and File > Close tab provides the standard close shortcut for the active tab.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
@@ -28,6 +29,7 @@
 - Built the reading-position and window-geometry changes successfully in `build-print`; persistence across restarts has not been checked in the GUI.
 - Built the frequently read history controls successfully in `build-preview`; the menus, clear action and missing-file prompt have not been checked in the GUI.
 - Built the recent documents menu successfully in `build-msvc`; menu behavior and missing-file handling have not been checked in the GUI.
+- Built multi-file open and close-tab changes successfully in `build-icons`; multi-selection, cancellation and the keyboard shortcut have not been checked in the GUI.
 
 ## Decisions and limitations
 - Added the Qt 6 Pdf and PdfWidgets CMake components and uses the built-in PDFium-based viewer path specified by the plan.

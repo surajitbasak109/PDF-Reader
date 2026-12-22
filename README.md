@@ -44,6 +44,8 @@ Right-click a file on the home screen to remove it from the overview, or use **C
 
 Use **File → Recent documents** to reopen one of the ten most recently opened PDFs while another document is open.
 
+Select multiple PDFs in the Open dialog to open them in separate tabs. Use **File → Close tab** or `Ctrl+W` to close the active tab.
+
 The app also remembers the window geometry and the last page and display settings for up to 100 PDFs when you close a tab or exit normally.
 
 ## License

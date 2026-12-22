@@ -158,12 +158,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
     refreshFrequentFiles();
     connect(documentTabs_, &QTabWidget::currentChanged, this, &MainWindow::activateTab);
-    connect(documentTabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
-        QWidget *page = documentTabs_->widget(index);
-        saveReadingPosition(qobject_cast<QPdfView *>(page));
-        documentTabs_->removeTab(index);
-        page->deleteLater();
-    });
+    connect(documentTabs_, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
 
     auto *sidebar = new QDockWidget(tr("Navigation"), this);
     sidebar->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -230,9 +225,9 @@ MainWindow::MainWindow(QWidget *parent)
     QAction *openAction = fileMenu->addAction(tr("&Open…"));
     openAction->setShortcut(QKeySequence::Open);
     connect(openAction, &QAction::triggered, this, [this]() {
-        const QString filePath = QFileDialog::getOpenFileName(
-            this, tr("Open PDF"), QString(), tr("PDF documents (*.pdf);;All files (*)"));
-        if (!filePath.isEmpty())
+        const QStringList filePaths = QFileDialog::getOpenFileNames(
+            this, tr("Open PDFs"), QString(), tr("PDF documents (*.pdf);;All files (*)"));
+        for (const QString &filePath : filePaths)
             openDocument(filePath);
     });
     connect(openFromHome, &QPushButton::clicked, openAction, &QAction::trigger);
@@ -275,6 +270,12 @@ MainWindow::MainWindow(QWidget *parent)
     }
     printAction_->setIcon(QIcon(printIcon));
     connect(printAction_, &QAction::triggered, this, &MainWindow::printDocument);
+    closeTabAction_ = fileMenu->addAction(tr("&Close tab"));
+    closeTabAction_->setShortcut(QKeySequence::Close);
+    closeTabAction_->setEnabled(false);
+    connect(closeTabAction_, &QAction::triggered, this, [this]() {
+        closeTab(documentTabs_->currentIndex());
+    });
     fileMenu->addSeparator();
     QAction *exitAction = fileMenu->addAction(tr("E&xit"));
     exitAction->setShortcut(QKeySequence::Quit);
@@ -483,6 +484,15 @@ void MainWindow::closeEvent(QCloseEvent *event)
     QMainWindow::closeEvent(event);
 }
 
+void MainWindow::closeTab(int index)
+{
+    QWidget *page = documentTabs_->widget(index);
+    if (!page) return;
+    saveReadingPosition(qobject_cast<QPdfView *>(page));
+    documentTabs_->removeTab(index);
+    page->deleteLater();
+}
+
 void MainWindow::saveReadingPosition(QPdfView *view)
 {
     if (!view || !view->document() || view->document()->pageCount() == 0) return;
@@ -554,6 +564,7 @@ void MainWindow::activateTab(int index)
     bookmarks_->clear();
     const int count = document_ ? document_->pageCount() : 0;
     printAction_->setEnabled(count > 0);
+    closeTabAction_->setEnabled(viewer_ != nullptr);
     if (document_) loadBookmarks();
     addBookmark_->setEnabled(count > 0);
     pageInput_->setEnabled(count > 0);
