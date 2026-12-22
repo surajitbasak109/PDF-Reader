@@ -46,6 +46,8 @@ Use **File → Recent documents** to reopen one of the ten most recently opened 
 
 Select multiple PDFs in the Open dialog to open them in separate tabs. Use **File → Close tab** or `Ctrl+W` to close the active tab.
 
+Use **View → Navigation sidebar** to show or hide the outline and bookmarks. The View menu also contains the zoom and page fitting controls.
+
 The app also remembers the window geometry and the last page and display settings for up to 100 PDFs when you close a tab or exit normally.
 
 ## License

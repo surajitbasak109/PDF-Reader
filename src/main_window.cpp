@@ -330,6 +330,18 @@ MainWindow::MainWindow(QWidget *parent)
     continuousAction->setToolTip(tr("Fit width and scroll continuously"));
     zoomActions_ = {zoomOutAction, zoomInAction, fitWidthAction, fitPageAction, continuousAction};
 
+    QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
+    QAction *sidebarAction = sidebar->toggleViewAction();
+    sidebarAction->setText(tr("Navigation sidebar"));
+    viewMenu->addAction(sidebarAction);
+    viewMenu->addSeparator();
+    viewMenu->addAction(zoomInAction);
+    viewMenu->addAction(zoomOutAction);
+    viewMenu->addSeparator();
+    viewMenu->addAction(fitWidthAction);
+    viewMenu->addAction(continuousAction);
+    viewMenu->addAction(fitPageAction);
+
     connect(previousPageAction_, &QAction::triggered, this, [this]() {
         if (document_ && viewer_->pageNavigator()->currentPage() > 0)
             viewer_->pageNavigator()->jump(viewer_->pageNavigator()->currentPage() - 1, QPointF(), 0);
