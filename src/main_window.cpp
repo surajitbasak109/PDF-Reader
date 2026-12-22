@@ -44,6 +44,46 @@
 #include <QtMath>
 #include <algorithm>
 
+namespace {
+enum class ReaderIcon { ZoomOut, ZoomIn, FitWidth, FitPage, Continuous };
+
+QIcon makeReaderIcon(ReaderIcon icon, const QColor &color)
+{
+    QPixmap pixmap(24, 24);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (icon == ReaderIcon::ZoomOut || icon == ReaderIcon::ZoomIn) {
+        painter.drawEllipse(QRectF(3, 3, 13, 13));
+        painter.drawLine(QPointF(14, 14), QPointF(21, 21));
+        painter.drawLine(QPointF(6, 9.5), QPointF(13, 9.5));
+        if (icon == ReaderIcon::ZoomIn)
+            painter.drawLine(QPointF(9.5, 6), QPointF(9.5, 13));
+    } else {
+        painter.drawRect(QRectF(5, 3, 14, 18));
+        if (icon == ReaderIcon::FitPage) {
+            painter.drawLine(QPointF(8, 7), QPointF(11, 7));
+            painter.drawLine(QPointF(8, 7), QPointF(8, 10));
+            painter.drawLine(QPointF(16, 17), QPointF(13, 17));
+            painter.drawLine(QPointF(16, 17), QPointF(16, 14));
+        } else {
+            painter.drawLine(QPointF(8, 12), QPointF(16, 12));
+            painter.drawLine(QPointF(8, 12), QPointF(10, 10));
+            painter.drawLine(QPointF(8, 12), QPointF(10, 14));
+            painter.drawLine(QPointF(16, 12), QPointF(14, 10));
+            painter.drawLine(QPointF(16, 12), QPointF(14, 14));
+            if (icon == ReaderIcon::Continuous) {
+                painter.drawLine(QPointF(8, 1), QPointF(16, 1));
+                painter.drawLine(QPointF(8, 23), QPointF(16, 23));
+            }
+        }
+    }
+    painter.end();
+    return QIcon(pixmap);
+}
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
@@ -210,7 +250,7 @@ MainWindow::MainWindow(QWidget *parent)
     pageInput_->setRange(1, 1);
     pageInput_->setEnabled(false);
     navigationBar->addWidget(pageInput_);
-    pageTotalLabel_ = new QLabel(tr("of 0"), navigationBar);
+    pageTotalLabel_ = new QLabel(tr(" of 0 "), navigationBar);
     navigationBar->addWidget(pageTotalLabel_);
     zoomLabel_ = new QLabel(tr("—"), navigationBar);
     zoomLabel_->setToolTip(tr("Zoom percentage"));
@@ -218,16 +258,21 @@ MainWindow::MainWindow(QWidget *parent)
 
     navigationBar->addSeparator();
     QAction *zoomOutAction = navigationBar->addAction(tr("Zoom out"));
+    zoomOutAction->setIcon(makeReaderIcon(ReaderIcon::ZoomOut, palette().color(QPalette::WindowText)));
     zoomOutAction->setShortcut(QKeySequence::ZoomOut);
     zoomOutAction->setToolTip(tr("Zoom out"));
     QAction *zoomInAction = navigationBar->addAction(tr("Zoom in"));
+    zoomInAction->setIcon(makeReaderIcon(ReaderIcon::ZoomIn, palette().color(QPalette::WindowText)));
     zoomInAction->setShortcut(QKeySequence::ZoomIn);
     zoomInAction->setToolTip(tr("Zoom in"));
     QAction *fitWidthAction = navigationBar->addAction(tr("Fit width"));
+    fitWidthAction->setIcon(makeReaderIcon(ReaderIcon::FitWidth, palette().color(QPalette::WindowText)));
     fitWidthAction->setToolTip(tr("Fit page width to the window"));
     QAction *fitPageAction = navigationBar->addAction(tr("Fit page"));
+    fitPageAction->setIcon(makeReaderIcon(ReaderIcon::FitPage, palette().color(QPalette::WindowText)));
     fitPageAction->setToolTip(tr("Fit the whole page in the window"));
     QAction *continuousAction = navigationBar->addAction(tr("Fit width and continuous"));
+    continuousAction->setIcon(makeReaderIcon(ReaderIcon::Continuous, palette().color(QPalette::WindowText)));
     continuousAction->setToolTip(tr("Fit width and scroll continuously"));
     zoomActions_ = {zoomOutAction, zoomInAction, fitWidthAction, fitPageAction, continuousAction};
 
@@ -363,7 +408,7 @@ void MainWindow::openDocument(const QString &filePath)
     connect(view->pageNavigator(), &QPdfPageNavigator::currentPageChanged, this,
             [this, view](int page) { if (view == viewer_) updatePageStatus(page); });
     connect(view, &QPdfView::zoomFactorChanged, this, [this, view](qreal factor) {
-        if (view == viewer_) zoomLabel_->setText(tr("%1%").arg(qRound(factor * 100)));
+        if (view == viewer_) zoomLabel_->setText(tr("(%1%)").arg(qRound(factor * 100)));
     });
     const int index = documentTabs_->addTab(view, QFileInfo(filePath).fileName());
     documentTabs_->setTabToolTip(index, QFileInfo(filePath).absoluteFilePath());
@@ -391,11 +436,11 @@ void MainWindow::activateTab(int index)
         pageInput_->setRange(1, qMax(1, count));
         pageInput_->setValue(viewer_ ? qBound(1, viewer_->pageNavigator()->currentPage() + 1, qMax(1, count)) : 1);
     }
-    pageTotalLabel_->setText(tr("of %1").arg(count));
+    pageTotalLabel_->setText(tr(" of %1 ").arg(count));
     previousPageAction_->setEnabled(false);
     nextPageAction_->setEnabled(false);
     for (QAction *action : zoomActions_) action->setEnabled(count > 0);
-    zoomLabel_->setText(viewer_ ? tr("%1%").arg(qRound(viewer_->zoomFactor() * 100)) : tr("—"));
+    zoomLabel_->setText(viewer_ ? tr("(%1%)").arg(qRound(viewer_->zoomFactor() * 100)) : tr("—"));
     {
         const QSignalBlocker blocker(searchInput_);
         searchInput_->setText(viewer_ ? viewer_->searchModel()->searchString() : QString());

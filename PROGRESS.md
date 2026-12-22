@@ -12,6 +12,8 @@
 - Added a frequently read overview on the empty screen and hide the reading toolbar when no document is open; the Open button remains available.
 - Changed the overview to a grid of first-page previews and filenames, with an Open a document button. Missing or protected files show a placeholder; previews are generated on demand and are not saved.
 - Added a Print action for the active PDF, with the system print dialog, page selection, progress, cancellation, and error feedback.
+- Added toolbar icons for zoom in/out and the fit width, fit page, and continuous fit-width modes, retaining action names and tooltips.
+- Formatted the page count and zoom in the toolbar with spaces and parentheses, for example `1 of 258 (100%)`.
 
 ## Verification
 - `git status --short --branch` confirms this is a Git repository and the working tree was clean before Milestone 2 changes.
@@ -19,6 +21,7 @@
 - The home screen changes compiled and built successfully in `build-home`; linking in `build-msvc` failed because the existing executable could not be opened for writing. The overview and history persistence have not been checked in the GUI.
 - Built the thumbnail overview in `build-preview` after the existing `build-home` executable could not be opened for writing. Thumbnail appearance and interactions have not been checked in the GUI.
 - Built printing successfully in `build-print` using Qt 6.12.1 and Visual Studio 2022. The print dialog, page ranges, cancellation, and printer output have not been exercised.
+- Built the toolbar icon changes successfully in `build-icons`; their appearance and tooltips have not been checked in the GUI.
 
 ## Decisions and limitations
 - Added the Qt 6 Pdf and PdfWidgets CMake components and uses the built-in PDFium-based viewer path specified by the plan.
@@ -28,6 +31,7 @@
 - Qt's search model does not expose a case-sensitive option; match case remains planned. Scanned PDFs without embedded text are not searchable.
 - The overview ranks up to 20 files by successful opens, breaking ties by recency. Up to 100 file paths, counts and open timestamps are stored locally in QSettings; document contents and passwords are not stored there. Preview generation runs one file at a time on the UI thread, so complex PDFs may briefly slow the overview.
 - Printing renders pages as images at up to approximately 200 DPI with a 16-megapixel per-page cap; text may appear less sharp than vector printing. Rendering occurs on the UI thread, with cancellation between pages; a partially sent job may already have printed.
+- The installed `QPdfView` API does not expose page rotation; rotation remains planned and needs a viewer approach that preserves navigation and search.
 - No license has been selected. Open-source distribution requires choosing and adding a license.
 
 ## Next step
