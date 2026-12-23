@@ -2,6 +2,7 @@
 
 #include <QAction>
 #include <QCloseEvent>
+#include <QClipboard>
 #include <QDockWidget>
 #include <QDateTime>
 #include <QDir>
@@ -49,6 +50,8 @@
 #include <QVBoxLayout>
 #include <QtMath>
 #include <algorithm>
+
+void writeStartupDiagnostic(const char *message);
 
 namespace {
 class ReaderSearch;
@@ -224,8 +227,9 @@ QIcon makeReaderIcon(ReaderIcon icon, const QColor &color)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
+    writeStartupDiagnostic("MainWindow constructor entered");
     setWindowIcon(QIcon(QStringLiteral(":/icons/pdf-reader.png")));
-    setWindowTitle(tr("PDF Reader"));
+    setWindowTitle(tr("Paperpicked PDF"));
     resize(1000, 700);
     QSettings settings;
     restoreGeometry(settings.value(QStringLiteral("window/geometry")).toByteArray());
@@ -271,6 +275,7 @@ MainWindow::MainWindow(QWidget *parent)
     centralStack_->addWidget(home);
     centralStack_->addWidget(documentTabs_);
     setCentralWidget(centralStack_);
+    writeStartupDiagnostic("home and central widgets created");
     connect(frequentFiles_, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
         openFrequentFile(item->data(Qt::UserRole).toString());
     });
@@ -307,6 +312,8 @@ MainWindow::MainWindow(QWidget *parent)
     auto *sidebar = new QDockWidget(tr("Navigation"), this);
     sidebar->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     auto *tabs = new QTabWidget(sidebar);
+    sidebar->setObjectName(QStringLiteral("navigationDock"));
+    tabs->setObjectName(QStringLiteral("navigationTabs"));
     auto *outlinePanel = new QWidget(tabs);
     auto *outlineLayout = new QVBoxLayout(outlinePanel);
     outlineMessage_ = new QLabel(tr("Open a PDF to see its outline."), outlinePanel);
@@ -332,7 +339,9 @@ MainWindow::MainWindow(QWidget *parent)
     tabs->addTab(bookmarkPanel, tr("Bookmarks"));
     sidebar->setWidget(tabs);
     addDockWidget(Qt::RightDockWidgetArea, sidebar);
+    tabs->setTabText(1, tr("Bookarms"));
     resizeDocks({sidebar}, {240}, Qt::Horizontal);
+    writeStartupDiagnostic("navigation dock created");
 
     connect(outlineView_, &QTreeView::activated, this, [this](const QModelIndex &index) {
         const int page = index.data(int(QPdfBookmarkModel::Role::Page)).toInt();
@@ -435,6 +444,7 @@ MainWindow::MainWindow(QWidget *parent)
     QToolBar *navigationBar = readingBar_;
     navigationBar->setMovable(false);
     navigationBar->hide();
+    writeStartupDiagnostic("menus and toolbars created");
     previousPageAction_ = navigationBar->addAction(tr("Previous page"));
     previousPageAction_->setIcon(style()->standardIcon(QStyle::SP_ArrowLeft));
     previousPageAction_->setShortcut(QKeySequence(Qt::Key_PageUp));
@@ -638,6 +648,57 @@ void MainWindow::openDocument(const QString &filePath)
 
     auto *tab = new DocumentTab(documentTabs_);
     auto *view = tab->view;
+    auto *scrollbarsVisible = new bool(false);
+    view->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(view, &QWidget::customContextMenuRequested, this, [this, view, scrollbarsVisible](const QPoint &position) {
+        QMenu menu(this);
+        QAction *copy = menu.addAction(tr("Copy Selection"));
+        copy->setShortcut(QKeySequence::Copy);
+        copy->setEnabled(false);
+        auto *selection = menu.addMenu(tr("Selection"));
+        selection->addAction(tr("Select All"))->setEnabled(false);
+        const int page = view->pageNavigator()->currentPage();
+        QAction *add = menu.addAction(tr("Add page %1 to Bookarms").arg(page + 1));
+        add->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+        connect(add, &QAction::triggered, this, [this, view, page]() {
+            if (viewer_ != view || !document_) return;
+            for (int i = 0; i < bookmarks_->count(); ++i)
+                if (bookmarks_->item(i)->data(Qt::UserRole).toInt() == page) return;
+            auto *item = new QListWidgetItem(tr("Page %1").arg(document_->pageLabel(page)), bookmarks_);
+            item->setData(Qt::UserRole, page);
+            saveBookmarks();
+        });
+        QAction *showBookarms = menu.addAction(tr("Show Bookarms"));
+        connect(showBookarms, &QAction::triggered, this, [this]() {
+            if (auto *dock = findChild<QDockWidget *>(QStringLiteral("navigationDock"))) {
+                dock->show();
+                if (auto *tabs = dock->findChild<QTabWidget *>(QStringLiteral("navigationTabs")))
+                    tabs->setCurrentIndex(1);
+            }
+        });
+        QAction *showOutline = menu.addAction(tr("Show Bookmarks"));
+        connect(showOutline, &QAction::triggered, this, [this]() {
+            if (auto *dock = findChild<QDockWidget *>(QStringLiteral("navigationDock"))) {
+                dock->show();
+                if (auto *tabs = dock->findChild<QTabWidget *>(QStringLiteral("navigationTabs")))
+                    tabs->setCurrentIndex(0);
+            }
+        });
+        QAction *scrollbars = menu.addAction(*scrollbarsVisible ? tr("Hide Scrollbars") : tr("Show Scrollbars"));
+        scrollbars->setCheckable(true);
+        scrollbars->setChecked(*scrollbarsVisible);
+        connect(scrollbars, &QAction::triggered, this, [view, scrollbarsVisible](bool checked) {
+            *scrollbarsVisible = checked;
+            view->setHorizontalScrollBarPolicy(checked ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+            view->setVerticalScrollBarPolicy(checked ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+        });
+        menu.addSeparator();
+        auto *annotations = menu.addMenu(tr("Edit Annotations"));
+        annotations->addAction(tr("Create Annotation Under Cursor"))->setEnabled(false);
+        annotations->addAction(tr("Delete Annotation"))->setEnabled(false);
+        annotations->addAction(tr("Save Annotations to existing PDF"))->setEnabled(false);
+        menu.exec(view->mapToGlobal(position));
+    });
     candidate->setParent(view);
     view->setProperty("filePath", QFileInfo(filePath).absoluteFilePath());
     view->setPageMode(QPdfView::PageMode::MultiPage);
@@ -794,6 +855,7 @@ void MainWindow::activateTab(int index)
     if (!viewer_) refreshFrequentFiles();
     statusBar()->showMessage(document_ ? tr("%1 pages").arg(count) : tr("Ready"));
     updateWindowTitle();
+    writeStartupDiagnostic("MainWindow constructor completed");
 }
 
 void MainWindow::recordRead(const QString &filePath)
@@ -1075,8 +1137,8 @@ void MainWindow::saveBookmarks()
 void MainWindow::updateWindowTitle()
 {
     const QString name = currentFilePath_.isEmpty()
-        ? tr("PDF Reader")
-        : tr("%1 — PDF Reader").arg(QFileInfo(currentFilePath_).fileName());
+        ? tr("Paperpicked PDF")
+        : tr("%1 — Paperpicked PDF").arg(QFileInfo(currentFilePath_).fileName());
     setWindowTitle(name);
 }
 

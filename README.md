@@ -1,4 +1,4 @@
-# PDF Reader
+# Paperpicked PDF
 
 A native desktop PDF reader built with C++17 and Qt 6 Widgets. Windows is the first target; the CMake project is structured to support Linux and macOS as well.
 

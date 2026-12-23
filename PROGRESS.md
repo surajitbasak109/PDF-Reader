@@ -66,3 +66,4 @@
 
 ## Next step
 - Review and bundle matching Qt and PDFium third-party notices. Manually check GUI search with Aa on and off, including switching tabs, then verify rotated printing and reading-position persistence on the packaged build.
+- The page context menu includes Bookarms and PDF outline navigation, a working per-view scrollbar toggle, and an annotation submenu. Copy and Select All remain disabled because this Qt QPdfView setup exposes no selection interaction here. Mouse-level GUI verification is still needed.

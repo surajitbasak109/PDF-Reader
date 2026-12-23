@@ -107,6 +107,16 @@ Acceptance: The packaged app launches without the development environment and ca
 
 ## Later milestones
 
+### Context menu actions and Bookarms
+
+- Add a page-view context menu matching the requested menu layout. Include copy selection, selection options, add current page, show the saved-page panel, show PDF bookmarks, show or hide scrollbars, and annotation actions.
+- Label the current-page action `Add page X to Bookarms`. Rename the corresponding saved-page view label from `Show Favorites` to `Show Bookarms`. Keep PDF outline bookmarks clearly separate from app-saved Bookarms entries.
+- Use menu states that reflect context. Disable copy and annotation actions when unavailable, toggle checkmarks for bookmarks and scrollbars, and enable page actions only when a PDF is open.
+- Connect actions to existing page selection, sidebar, scrollbars, and saved bookmark functionality where possible. For annotation submenu/actions, inspect supported Qt APIs first and define clear disabled behavior for unsupported operations. Persist Bookarms entries per document using the existing settings approach.
+- Verify menu labels, shortcuts, enabled states, page numbering, persistence, and behavior across document tabs. Record any annotation operations that cannot be implemented with the current Qt PDF API.
+
+Acceptance: The context menu presents the requested actions with accurate states, adds/removes or shows saved pages under the Bookarms name, and keeps the PDF outline and app-saved page list distinct.
+
 ### Multiple documents and toolbar
 
 - Add closable document tabs. Each tab owns its PDF document, viewer, page, zoom and search state; switching tabs updates the toolbar, window title, outline and saved bookmarks. Opening or dropping another PDF creates a tab; closing the last tab restores the empty state. Failed and cancelled opens leave existing tabs intact.
