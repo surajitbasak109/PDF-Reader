@@ -603,8 +603,12 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::openDocument(const QString &filePath)
 {
+    qInfo().noquote() << "PDF load started:" << QFileInfo(filePath).fileName();
     auto *candidate = new QPdfDocument(this);
     QPdfDocument::Error error = candidate->load(filePath);
+    qInfo().noquote() << "PDF load result:" << QFileInfo(filePath).fileName()
+                      << "error=" << static_cast<int>(error)
+                      << "pages=" << candidate->pageCount();
 
     while (error == QPdfDocument::Error::IncorrectPassword) {
         bool accepted = false;
@@ -620,6 +624,8 @@ void MainWindow::openDocument(const QString &filePath)
     }
 
     if (error != QPdfDocument::Error::None) {
+        qWarning().noquote() << "PDF load failed:" << QFileInfo(filePath).fileName()
+                             << "error=" << static_cast<int>(error);
         QString reason;
         switch (error) {
         case QPdfDocument::Error::FileNotFound:
@@ -676,7 +682,7 @@ void MainWindow::openDocument(const QString &filePath)
                     tabs->setCurrentIndex(1);
             }
         });
-        QAction *showOutline = menu.addAction(tr("Show Bookmarks"));
+        QAction *showOutline = menu.addAction(tr("Show PDF Outline"));
         connect(showOutline, &QAction::triggered, this, [this]() {
             if (auto *dock = findChild<QDockWidget *>(QStringLiteral("navigationDock"))) {
                 dock->show();
@@ -731,6 +737,8 @@ void MainWindow::openDocument(const QString &filePath)
     activateTab(index);
     restoreReadingPosition(view);
     recordRead(filePath);
+    qInfo().noquote() << "PDF viewer attached:" << QFileInfo(filePath).fileName()
+                      << "pages=" << candidate->pageCount();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
